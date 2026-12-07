@@ -1,0 +1,238 @@
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass, field
+from typing import ClassVar
+
+from .errors import (
+    DegenerateError,
+    DuplicateLabelError,
+    DuplicateObjectError,
+    UnknownObjectError,
+    UnknownOpError,
+)
+from .registry import REGISTRY
+
+
+@dataclass
+class Obj:
+    id: str
+    kind: str
+    op: str = ""
+    label: str | None = None
+    params: dict = field(default_factory=dict)
+    state: dict = field(default_factory=dict)
+
+    @property
+    def deps(self) -> tuple[str, ...]:
+        spec = REGISTRY.get(self.op)
+        if spec is None:
+            return ()
+        return tuple(self.params[p] for p, ptype in spec.params if ptype == "ref")
+
+
+class Figure:
+    """A directed acyclic graph of geometric objects, recomputed topologically."""
+
+    PREFIX: ClassVar[dict[str, str]] = {
+        "free_point": "p",
+        "point": "p",
+        "point_on_line": "p",
+        "point_on_circle": "p",
+        "line": "l",
+        "segment": "l",
+        "ray": "l",
+        "vector": "l",
+        "circle": "c",
+        "arc": "c",
+        "polygon": "g",
+        "conic": "k",
+        "locus": "u",
+    }
+
+    def __init__(self) -> None:
+        self.objs: dict[str, Obj] = {}
+        self._counters: dict[str, int] = {}
+        self._undo: list[dict] = []
+        self._redo: list[dict] = []
+
+    # ---- ids and lookup -------------------------------------------------
+
+    def new_id(self, kind: str) -> str:
+        prefix = self.PREFIX.get(kind, kind[:1] or "o")
+        n = self._counters.get(prefix, 0)
+        self._counters[prefix] = n + 1
+        return f"{prefix}{n}"
+
+    def resolve(self, ref: str) -> Obj:
+        obj = self.objs.get(ref)
+        if obj is not None:
+            return obj
+        for candidate in self.objs.values():
+            if candidate.label == ref:
+                return candidate
+        raise UnknownObjectError(ref)
+
+    # ---- mutation -------------------------------------------------------
+
+    def add(self, obj: Obj) -> Obj:
+        if obj.id in self.objs:
+            raise DuplicateObjectError(obj.id)
+        self._snapshot()
+        self.objs[obj.id] = obj
+        return obj
+
+    def set_label(self, ref: str, label: str) -> None:
+        obj = self.resolve(ref)
+        for other in self.objs.values():
+            if other is not obj and other.label == label:
+                raise DuplicateLabelError(label)
+        self._snapshot()
+        obj.label = label
+
+    def call(self, op_name: str, args: dict) -> Obj:
+        spec = REGISTRY.get(op_name)
+        if spec is None:
+            raise UnknownOpError(op_name)
+        obj = Obj(id=self.new_id(spec.returns), kind=spec.returns, op=op_name, params=dict(args))
+        self._snapshot()
+        self.objs[obj.id] = obj
+        self.compute()
+        return obj
+
+    def delete(self, ref: str) -> None:
+        obj = self.resolve(ref)
+        self._snapshot()
+        doomed = {obj.id}
+        changed = True
+        while changed:
+            changed = False
+            for oid, candidate in self.objs.items():
+                if oid not in doomed and any(dep in doomed for dep in candidate.deps):
+                    doomed.add(oid)
+                    changed = True
+        for oid in doomed:
+            self.objs.pop(oid, None)
+        self.compute()
+
+    def clear(self) -> None:
+        self._snapshot()
+        self.objs.clear()
+        self._counters.clear()
+
+    # ---- recompute ------------------------------------------------------
+
+    def compute(self) -> None:
+        for oid in self._topo_order():
+            obj = self.objs[oid]
+            spec = REGISTRY.get(obj.op)
+            if spec is None:
+                obj.state = dict(obj.params)
+                continue
+            resolved = {}
+            for pname, ptype in spec.params:
+                value = obj.params[pname]
+                resolved[pname] = self.resolve(value) if ptype == "ref" else value
+            obj.state = spec.fn(self, resolved)
+
+    def _topo_order(self) -> list[str]:
+        indegree = {oid: 0 for oid in self.objs}
+        dependents: dict[str, list[str]] = {oid: [] for oid in self.objs}
+        for oid, obj in self.objs.items():
+            for dep in obj.deps:
+                if dep not in self.objs:
+                    raise UnknownObjectError(dep)
+                indegree[oid] += 1
+                dependents[dep].append(oid)
+
+        queue = [oid for oid, n in indegree.items() if n == 0]
+        order: list[str] = []
+        while queue:
+            oid = queue.pop(0)
+            order.append(oid)
+            for nxt in dependents[oid]:
+                indegree[nxt] -= 1
+                if indegree[nxt] == 0:
+                    queue.append(nxt)
+        if len(order) != len(self.objs):
+            raise DegenerateError("dependency cycle")
+        return order
+
+    # ---- inspection -----------------------------------------------------
+
+    def list_objects(self) -> list[dict]:
+        return [
+            {"id": obj.id, "kind": obj.kind, "label": obj.label, "state": dict(obj.state)}
+            for obj in self.objs.values()
+        ]
+
+    # ---- serialization --------------------------------------------------
+
+    def to_json(self) -> dict:
+        return {
+            "schema": 1,
+            "objects": [
+                {
+                    "id": obj.id,
+                    "kind": obj.kind,
+                    "op": obj.op,
+                    "label": obj.label,
+                    "params": copy.deepcopy(obj.params),
+                }
+                for obj in self.objs.values()
+            ],
+            "metadata": {"counters": dict(self._counters)},
+        }
+
+    @classmethod
+    def from_json(cls, data: dict) -> Figure:
+        figure = cls()
+        figure._counters = dict(data.get("metadata", {}).get("counters", {}))
+        for entry in data.get("objects", []):
+            obj = Obj(
+                id=entry["id"],
+                kind=entry["kind"],
+                op=entry.get("op", ""),
+                label=entry.get("label"),
+                params=copy.deepcopy(entry.get("params", {})),
+            )
+            figure.objs[obj.id] = obj
+        figure.compute()
+        return figure
+
+    def clone(self) -> Figure:
+        return Figure.from_json(self.to_json())
+
+    # ---- undo/redo ------------------------------------------------------
+
+    def _snapshot(self) -> None:
+        self._undo.append(self.to_json())
+        if len(self._undo) > 100:
+            self._undo.pop(0)
+        self._redo.clear()
+
+    def undo(self) -> None:
+        if not self._undo:
+            return
+        self._redo.append(self.to_json())
+        self._restore(self._undo.pop())
+
+    def redo(self) -> None:
+        if not self._redo:
+            return
+        self._undo.append(self.to_json())
+        self._restore(self._redo.pop())
+
+    def _restore(self, data: dict) -> None:
+        self._counters = dict(data.get("metadata", {}).get("counters", {}))
+        self.objs = {}
+        for entry in data.get("objects", []):
+            obj = Obj(
+                id=entry["id"],
+                kind=entry["kind"],
+                op=entry.get("op", ""),
+                label=entry.get("label"),
+                params=copy.deepcopy(entry.get("params", {})),
+            )
+            self.objs[obj.id] = obj
+        self.compute()

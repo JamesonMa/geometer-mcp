@@ -28,11 +28,15 @@ class Obj:
         spec = REGISTRY.get(self.op)
         if spec is None:
             return ()
-        return tuple(
-            self.params[p]
-            for p, ptype in spec.params
-            if ptype == "ref" and p in self.params
-        )
+        out: list[str] = []
+        for p, ptype in spec.params:
+            if p not in self.params:
+                continue
+            if ptype == "ref":
+                out.append(self.params[p])
+            elif ptype == "pointlist":
+                out.extend(self.params[p])
+        return tuple(out)
 
 
 class Figure:
@@ -108,13 +112,20 @@ class Figure:
         for pname, ptype in spec.params:
             if ptype == "ref" and pname in normalized:
                 normalized[pname] = self.resolve(normalized[pname]).id
+            elif ptype == "pointlist" and pname in normalized:
+                normalized[pname] = [self.resolve(v).id for v in normalized[pname]]
 
         if spec.action:
             # an action mutates the figure and returns the object it affected
             resolved = {}
             for pname, ptype in spec.params:
                 value = normalized.get(pname, spec.defaults.get(pname))
-                resolved[pname] = self.resolve(value) if ptype == "ref" else value
+                if ptype == "ref":
+                    resolved[pname] = self.resolve(value)
+                elif ptype == "pointlist":
+                    resolved[pname] = [self.resolve(v) for v in value]
+                else:
+                    resolved[pname] = value
             return spec.fn(self, resolved)
 
         obj = Obj(id=self.new_id(spec.returns), kind=spec.returns, op=op_name, params=normalized)
@@ -180,7 +191,12 @@ class Figure:
             resolved = {}
             for pname, ptype in spec.params:
                 value = obj.params.get(pname, spec.defaults.get(pname))
-                resolved[pname] = self.resolve(value) if ptype == "ref" else value
+                if ptype == "ref":
+                    resolved[pname] = self.resolve(value)
+                elif ptype == "pointlist":
+                    resolved[pname] = [self.resolve(v) for v in value]
+                else:
+                    resolved[pname] = value
             obj.state = spec.fn(self, resolved)
 
     def _topo_order(self) -> list[str]:

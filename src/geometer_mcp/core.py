@@ -28,7 +28,11 @@ class Obj:
         spec = REGISTRY.get(self.op)
         if spec is None:
             return ()
-        return tuple(self.params[p] for p, ptype in spec.params if ptype == "ref")
+        return tuple(
+            self.params[p]
+            for p, ptype in spec.params
+            if ptype == "ref" and p in self.params
+        )
 
 
 class Figure:
@@ -64,7 +68,9 @@ class Figure:
         self._counters[prefix] = n + 1
         return f"{prefix}{n}"
 
-    def resolve(self, ref: str) -> Obj:
+    def resolve(self, ref: str | Obj) -> Obj:
+        if isinstance(ref, Obj):
+            return ref
         obj = self.objs.get(ref)
         if obj is not None:
             return obj
@@ -98,7 +104,7 @@ class Figure:
         spec = REGISTRY.get(op_name)
         if spec is None:
             raise UnknownOpError(op_name)
-        normalized = dict(args)
+        normalized = {**spec.defaults, **args}
         for pname, ptype in spec.params:
             if ptype == "ref" and pname in normalized:
                 normalized[pname] = self.resolve(normalized[pname]).id
@@ -139,7 +145,7 @@ class Figure:
                 continue
             resolved = {}
             for pname, ptype in spec.params:
-                value = obj.params[pname]
+                value = obj.params.get(pname, spec.defaults.get(pname))
                 resolved[pname] = self.resolve(value) if ptype == "ref" else value
             obj.state = spec.fn(self, resolved)
 

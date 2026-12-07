@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .errors import DuplicateOpError
@@ -15,6 +15,7 @@ class OpSpec:
     returns: str
     doc: str
     fn: Callable[[Any, dict], dict]
+    defaults: dict = field(default_factory=dict)
 
     @property
     def deps(self) -> int:
@@ -24,13 +25,20 @@ class OpSpec:
 REGISTRY: dict[str, OpSpec] = {}
 
 
-def op(name: str, family: str, params: list[tuple[str, str]], returns: str, doc: str = ""):
+def op(
+    name: str,
+    family: str,
+    params: list[tuple[str, str]],
+    returns: str,
+    doc: str = "",
+    defaults: dict | None = None,
+):
     """Register an operation once; the MCP tool surface is generated from this."""
 
     def decorator(fn: Callable[[Any, dict], dict]):
         if name in REGISTRY:
             raise DuplicateOpError(name)
-        REGISTRY[name] = OpSpec(name, family, list(params), returns, doc, fn)
+        REGISTRY[name] = OpSpec(name, family, list(params), returns, doc, fn, dict(defaults or {}))
         return fn
 
     return decorator

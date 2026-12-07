@@ -1,1 +1,1 @@
-from . import points, session  # noqa: F401  (imports register operations)
+from . import objects, points, session  # noqa: F401  (imports register operations)

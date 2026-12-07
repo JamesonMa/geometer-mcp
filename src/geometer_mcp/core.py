@@ -108,9 +108,26 @@ class Figure:
         for pname, ptype in spec.params:
             if ptype == "ref" and pname in normalized:
                 normalized[pname] = self.resolve(normalized[pname]).id
+
+        if spec.action:
+            # an action mutates the figure and returns the object it affected
+            resolved = {}
+            for pname, ptype in spec.params:
+                value = normalized.get(pname, spec.defaults.get(pname))
+                resolved[pname] = self.resolve(value) if ptype == "ref" else value
+            return spec.fn(self, resolved)
+
         obj = Obj(id=self.new_id(spec.returns), kind=spec.returns, op=op_name, params=normalized)
         self._snapshot()
         self.objs[obj.id] = obj
+        self.compute()
+        return obj
+
+    def set_params(self, ref: str, values: dict) -> Obj:
+        """Change a parameter object's values, undoably, and recompute."""
+        obj = self.resolve(ref)
+        self._snapshot()
+        obj.params.update(values)
         self.compute()
         return obj
 

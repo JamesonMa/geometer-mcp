@@ -121,6 +121,21 @@ def pt_midpoint(f, args):
 
 
 @op(
+    "pt_move",
+    family="pt",
+    params=[("p", "ref"), ("x", "number"), ("y", "number")],
+    returns="free_point",
+    doc="Move a free point to (x, y). This is the drag operation: every "
+    "object depending on the point follows.",
+    action=True,
+)
+def pt_move(f, args):
+    target = args["p"]
+    f.set_params(target.id, {"x": float(args["x"]), "y": float(args["y"])})
+    return target
+
+
+@op(
     "pt_centroid",
     family="pt",
     params=[("a", "ref"), ("b", "ref"), ("c", "ref")],

@@ -11,6 +11,26 @@ from .errors import DegenerateError
 
 EPS = 1e-12
 
+# Degeneracy tests must be relative to the size of the figure: a triangle with
+# side 1e-8 is just as legitimate as one with side 1e8.
+REL_EPS = 1e-12
+
+
+def _scale(*points):
+    """The largest distance between the given points."""
+    best = 0.0
+    for i, p in enumerate(points):
+        for q in points[i + 1 :]:
+            best = max(best, math.hypot(p[0] - q[0], p[1] - q[1]))
+    return best
+
+
+def _collinear(a, b, c):
+    """True when a, b, c are collinear (within a relative tolerance)."""
+    area2 = abs(cross(sub(b, a), sub(c, a)))
+    scale = _scale(a, b, c)
+    return area2 <= REL_EPS * scale * scale
+
 
 # ---- vectors ------------------------------------------------------------
 
@@ -83,6 +103,8 @@ def ccw_sweep(start_deg, end_deg):
 
 def line_through(p, q):
     """Return (a, b, c) for the line a*x + b*y + c = 0 through p and q."""
+    if dist(p, q) <= REL_EPS * max(1.0, _scale(p, q)):
+        raise DegenerateError("coincident points define no line")
     a = p[1] - q[1]
     b = q[0] - p[0]
     if abs(a) <= EPS and abs(b) <= EPS:
@@ -127,8 +149,10 @@ def circle_from_center(center, through):
 
 def circumcenter(a, b, c):
     """Centre of the circle through three points."""
+    if _collinear(a, b, c):
+        raise DegenerateError("collinear points have no circumcircle")
     d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
-    if abs(d) <= EPS:
+    if d == 0.0:
         raise DegenerateError("collinear points have no circumcircle")
     a2 = a[0] ** 2 + a[1] ** 2
     b2 = b[0] ** 2 + b[1] ** 2

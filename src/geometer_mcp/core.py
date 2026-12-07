@@ -120,15 +120,32 @@ class Figure:
         obj = Obj(id=self.new_id(spec.returns), kind=spec.returns, op=op_name, params=normalized)
         self._snapshot()
         self.objs[obj.id] = obj
-        self.compute()
+        try:
+            self.compute()
+        except Exception:
+            # a failed construction is a no-op: remove the half-built object
+            # and roll back the snapshot, so the figure stays usable
+            self.objs.pop(obj.id, None)
+            if self._undo:
+                self._undo.pop()
+            raise
         return obj
 
     def set_params(self, ref: str, values: dict) -> Obj:
         """Change a parameter object's values, undoably, and recompute."""
         obj = self.resolve(ref)
+        before = dict(obj.params)
         self._snapshot()
         obj.params.update(values)
-        self.compute()
+        try:
+            self.compute()
+        except Exception:
+            obj.params.clear()
+            obj.params.update(before)
+            if self._undo:
+                self._undo.pop()
+            self.compute()
+            raise
         return obj
 
     def delete(self, ref: str) -> None:

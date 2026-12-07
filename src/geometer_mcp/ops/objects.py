@@ -23,7 +23,9 @@ def _pt(state):
     doc="The infinite line through two points.",
 )
 def ln_two_points(f, args):
-    return {"a": _pt(args["a"].state), "b": _pt(args["b"].state)}
+    a, b = _pt(args["a"].state), _pt(args["b"].state)
+    geom.line_through(a, b)  # rejects coincident points
+    return {"a": a, "b": b}
 
 
 @op(
@@ -34,7 +36,9 @@ def ln_two_points(f, args):
     doc="The segment joining two points.",
 )
 def seg_two_points(f, args):
-    return {"a": _pt(args["a"].state), "b": _pt(args["b"].state)}
+    a, b = _pt(args["a"].state), _pt(args["b"].state)
+    geom.line_through(a, b)  # rejects coincident points
+    return {"a": a, "b": b}
 
 
 @op(
@@ -45,7 +49,9 @@ def seg_two_points(f, args):
     doc="The ray starting at a and passing through b.",
 )
 def ray_two_points(f, args):
-    return {"a": _pt(args["a"].state), "b": _pt(args["b"].state)}
+    a, b = _pt(args["a"].state), _pt(args["b"].state)
+    geom.line_through(a, b)  # rejects coincident points
+    return {"a": a, "b": b}
 
 
 @op(

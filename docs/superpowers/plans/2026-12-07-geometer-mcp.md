@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.13, numpy, matplotlib (Agg), sympy (exact mode only), pytest, ruff. No MCP SDK — a vendored ~200-line stdio JSON-RPC layer.
 
-**Spec:** `C:\Users\Administrator\Desktop\geometer-mcp-design.md` (rev 3). The plan argues from the spec; executors read both.
+**Spec:** `docs/superpowers/specs/2026-12-06-geometer-mcp-design.md` (rev 3). The plan argues from the spec; executors read both.
 
 ## Global Constraints
 

@@ -311,9 +311,9 @@ def circle_line_intersections(circle, a, b):
     """Intersections of the circle with the line through a and b."""
     center, r = circle["center"], circle["r"]
     d = unit(sub(b, a))
-    f = sub(a, center)
-    proj = dot(f, d)
-    perp2 = dot(f, f) - proj * proj
+    v = sub(center, a)
+    proj = dot(v, d)
+    perp2 = dot(v, v) - proj * proj
     disc = r * r - perp2
     if disc < -EPS:
         raise DegenerateError("line misses the circle")
@@ -325,3 +325,301 @@ def circle_line_intersections(circle, a, b):
     if disc <= EPS:
         return [p1]
     return sorted([p1, p2], key=lambda p: (p[0], p[1]))
+
+
+def circle_circle_intersections(c1, c2):
+    """Intersections of two circles, ordered by increasing x then y."""
+    p0, p1 = c1["center"], c2["center"]
+    r0, r1 = c1["r"], c2["r"]
+    d = dist(p0, p1)
+    if d <= EPS:
+        raise DegenerateError("concentric circles have no unique intersection")
+    if d > r0 + r1 + EPS or d < abs(r0 - r1) - EPS:
+        raise DegenerateError("the circles do not meet")
+
+    u = unit(sub(p1, p0))
+    a = (r0 * r0 - r1 * r1 + d * d) / (2 * d)
+    h2 = r0 * r0 - a * a
+    if h2 < -EPS:
+        raise DegenerateError("the circles do not meet")
+    h = math.sqrt(max(h2, 0.0))
+    base = add(p0, scale(u, a))
+    if h <= EPS:
+        # externally or internally tangent: a single point
+        return [base]
+    n = perp(u)
+    return sorted([add(base, scale(n, h)), add(base, scale(n, -h))], key=lambda p: (p[0], p[1]))
+
+
+def parallel_line_through(p, a, b):
+    """The line through p parallel to the line ab."""
+    d = sub(b, a)
+    n = norm(d)
+    if n <= EPS:
+        raise DegenerateError("coincident points define no line")
+    u = scale(d, 1.0 / n)
+    return {"a": p, "b": add(p, u)}
+
+
+def perpendicular_line_through(p, a, b):
+    """The line through p perpendicular to the line ab."""
+    d = sub(b, a)
+    n = norm(d)
+    if n <= EPS:
+        raise DegenerateError("coincident points define no line")
+    u = scale(perp(scale(d, 1.0 / n)), 1.0)
+    return {"a": p, "b": add(p, u)}
+
+
+def perpendicular_bisector(a, b):
+    """The perpendicular bisector of segment ab."""
+    m = lerp(a, b, 0.5)
+    d = sub(b, a)
+    n = norm(d)
+    if n <= EPS:
+        raise DegenerateError("coincident points define no line")
+    u = scale(perp(scale(d, 1.0 / n)), 1.0)
+    return {"a": m, "b": add(m, u)}
+
+
+def angle_bisector_lines(vertex, a, c, external=False):
+    """The internal (or external) angle bisector at vertex between a and c."""
+    u = unit(sub(a, vertex))
+    v = unit(sub(c, vertex))
+    w = add(u, v)
+    if norm(w) <= EPS:
+        raise DegenerateError("the two sides are opposite rays")
+    w = unit(w)
+    if external:
+        w = perp(w)
+    return {"a": vertex, "b": add(vertex, w)}
+
+
+def line_at_angle(p, degrees):
+    """The line through p making the given angle with the positive x-axis."""
+    rad = math.radians(degrees)
+    u = (math.cos(rad), math.sin(rad))
+    return {"a": p, "b": add(p, u)}
+
+
+def tangent_at(circle, point):
+    """The tangent line to a circle at a point on it."""
+    center, r = circle["center"], circle["r"]
+    v = sub(point, center)
+    if abs(norm(v) - r) > 1e-7 * max(r, 1.0):
+        raise DegenerateError("the point is not on the circle")
+    if norm(v) <= EPS:
+        raise DegenerateError("cannot take a tangent at the centre")
+    u = unit(v)
+    return {"a": point, "b": add(point, perp(u))}
+
+
+def tangents_from_point(p, circle):
+    """The two tangents from an external point to a circle."""
+    center, r = circle["center"], circle["r"]
+    d = dist(p, center)
+    if d <= r + EPS:
+        raise DegenerateError("the point is not outside the circle")
+    alpha = angle_of(p, center)
+    theta = math.degrees(math.acos(r / d))
+    out = []
+    for sign in (1.0, -1.0):
+        t = point_at_angle(center, r, alpha + sign * theta)
+        out.append({"a": p, "b": t})
+    return out
+
+
+def radical_axis(c1, c2):
+    """The line of equal power with respect to two circles.
+
+    Equal power means ``|x-p0|^2 - r0^2 = |x-p1|^2 - r1^2``, which expands to
+    ``x . (p1 - p0) = k`` with ``k = (|p1|^2 - |p0|^2 + r0^2 - r1^2) / 2``.
+    """
+    p0, r0 = c1["center"], c1["r"]
+    p1, r1 = c2["center"], c2["r"]
+    n = sub(p1, p0)
+    if norm(n) <= EPS:
+        raise DegenerateError("concentric circles have no radical axis")
+    k = (dot(p1, p1) - dot(p0, p0) + r0 * r0 - r1 * r1) / 2.0
+    u = scale(n, 1.0 / norm(n))
+    # the foot of the perpendicular from p0 onto the line x.n = k
+    t = (k - dot(p0, n)) / norm(n)
+    foot = add(p0, scale(u, t))
+    return {"a": foot, "b": add(foot, perp(u))}
+
+
+def common_tangents(c1, c2):
+    """The common tangents of two disjoint circles.
+
+    External tangents touch both circles on the same side; internal tangents
+    cross between them.
+    """
+    p0, r0 = c1["center"], c1["r"]
+    p1, r1 = c2["center"], c2["r"]
+    d = dist(p0, p1)
+    if d <= EPS:
+        raise DegenerateError("concentric circles have no common tangents")
+    if d < abs(r0 - r1) - EPS:
+        raise DegenerateError("one circle contains the other")
+    u = unit(sub(p1, p0))
+    n = perp(u)
+
+    out = []
+    for same_side in (True, False):
+        # for external tangents the signed radii agree; for internal they differ
+        diff = (r0 - r1) if same_side else (r0 + r1)
+        h2 = d * d - diff * diff
+        if h2 <= EPS:
+            continue
+        h = math.sqrt(h2)
+        # the tangent line's normal, in the frame (u, perp(u))
+        normal = add(scale(u, diff / d), scale(n, h / d))
+        s2 = 1.0 if same_side else -1.0
+        t0 = add(p0, scale(normal, r0))
+        t1 = add(p1, scale(normal, s2 * r1))
+        out.append({"a": t0, "b": t1})
+        # the mirror image of this tangent, on the other side of the line of centres
+        mirror = add(scale(u, diff / d), scale(n, -h / d))
+        t0m = add(p0, scale(mirror, r0))
+        t1m = add(p1, scale(mirror, s2 * r1))
+        out.append({"a": t0m, "b": t1m})
+    return out
+
+
+def polar_of_point(circle, p):
+    """The polar line of a point with respect to a circle."""
+    center, r = circle["center"], circle["r"]
+    v = sub(p, center)
+    if norm(v) <= EPS:
+        raise DegenerateError("the polar of the centre is at infinity")
+    u = unit(v)
+    k = r * r / norm(v)
+    foot = add(center, scale(u, k))
+    return {"a": foot, "b": add(foot, perp(u))}
+
+
+def apollonius_circle(a, b, ratio):
+    """The circle of points P with PA / PB = ratio.
+
+    The centre lies on AB and divides it externally in the ratio ratio^2; the
+    radius is d * ratio / |ratio^2 - 1|.
+    """
+    if ratio <= 0:
+        raise DegenerateError("the ratio must be positive")
+    d = dist(a, b)
+    if d <= EPS:
+        raise DegenerateError("the two points coincide")
+    if abs(ratio - 1.0) <= EPS:
+        raise DegenerateError("for ratio 1 the locus is the perpendicular bisector")
+    u = unit(sub(b, a))
+    centre = add(a, scale(u, d * ratio * ratio / (ratio * ratio - 1.0)))
+    r = abs(d * ratio / (ratio * ratio - 1.0))
+    return {"center": centre, "r": r}
+
+
+def inverse_circle(circle, center, r):
+    """The circle that is the inverse of the given circle under inversion in
+    the circle of centre and radius r.
+
+    For a circle of centre c and radius R at distance d from the inversion
+    centre, the image has centre at ``r^2 c / (d^2 - R^2)`` and radius
+    ``r^2 R / |d^2 - R^2|``. When ``d = R`` the image is a line.
+    """
+    v = sub(circle["center"], center)
+    d2 = dot(v, v)
+    radius = circle["r"]
+    denom = d2 - radius * radius
+    if abs(denom) <= EPS:
+        raise DegenerateError("the circle passes through the inversion centre")
+    factor = r * r / denom
+    return {"center": add(center, scale(v, factor)), "r": r * r * radius / abs(denom)}
+
+
+def circle_tangent_to_two_lines(l1, l2, through):
+    """A circle tangent to both lines and passing through the given point.
+
+    The centre lies on one of the two angle bisectors at the intersection of
+    the lines, and the radius is its distance to either line.
+    """
+    A1, B1, C1 = line_through(l1["a"], l1["b"])
+    A2, B2, C2 = line_through(l2["a"], l2["b"])
+    det = A1 * B2 - A2 * B1
+    if abs(det) <= EPS:
+        raise DegenerateError("the lines are parallel")
+    vertex = (
+        (B1 * C2 - B2 * C1) / det,
+        (A2 * C1 - A1 * C2) / det,
+    )
+
+    n1 = math.hypot(A1, B1)
+    n2 = math.hypot(A2, B2)
+    u1 = (A1 / n1, B1 / n1)
+    u2 = (A2 / n2, B2 / n2)
+    c1 = C1 / n1
+
+    best = None
+    for sign in (1.0, -1.0):
+        w = (u1[0] + sign * u2[0], u1[1] + sign * u2[1])
+        wn = math.hypot(*w)
+        if wn <= EPS:
+            continue
+        w = (w[0] / wn, w[1] / wn)
+
+        # centre = vertex + t*w; radius = |signed distance to line 1| = |t * (u1 . w)|
+        # and the circle passes through `through`: |centre - through| = radius
+        vx = vertex[0] - through[0]
+        vy = vertex[1] - through[1]
+        proj = u1[0] * w[0] + u1[1] * w[1]
+        aa = 1.0 - proj * proj
+        bb = 2.0 * (vx * w[0] + vy * w[1])
+        cc = vx * vx + vy * vy
+
+        roots = []
+        if abs(aa) <= EPS:
+            if abs(bb) > EPS:
+                roots.append(-cc / bb)
+        else:
+            disc = bb * bb - 4 * aa * cc
+            if disc >= -EPS:
+                sq = math.sqrt(max(disc, 0.0))
+                roots = [(-bb + sq) / (2 * aa), (-bb - sq) / (2 * aa)]
+
+        for t in roots:
+            centre = add(vertex, scale(w, t))
+            r = abs(centre[0] * u1[0] + centre[1] * u1[1] + c1)
+            if r <= EPS:
+                continue
+            if abs(dist(centre, through) - r) <= 1e-7 * max(r, 1.0) and (
+                best is None or r < best[1]
+            ):
+                best = (centre, r)
+
+    if best is None:
+        raise DegenerateError("no circle tangent to both lines passes through the point")
+    return {"center": best[0], "r": best[1]}
+
+
+def incircle(a, b, c):
+    centre = incenter(a, b, c)
+    return {"center": centre, "r": dist_to_line(centre, a, b)}
+
+
+def excircle(a, b, c, which="A"):
+    centre = excenter(a, b, c, which)
+    return {"center": centre, "r": dist_to_line(centre, a, b)}
+
+
+def dist_to_line(p, u, v):
+    d = sub(v, u)
+    n = norm(d)
+    if n <= EPS:
+        raise DegenerateError("coincident points define no line")
+    return abs(cross(d, sub(p, u))) / n
+
+
+def nine_point_circle(a, b, c):
+    """The nine-point circle: centre at the midpoint of O and H, radius R/2."""
+    centre = nine_point_center(a, b, c)
+    o = circumcenter(a, b, c)
+    return {"center": centre, "r": dist(o, a) / 2.0}
+

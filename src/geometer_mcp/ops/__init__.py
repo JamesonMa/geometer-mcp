@@ -1,1 +1,8 @@
-from . import objects, points, session  # noqa: F401  (imports register operations)
+from . import (  # noqa: F401  (imports register operations)
+    circles,
+    intersections,
+    lines,
+    objects,
+    points,
+    session,
+)

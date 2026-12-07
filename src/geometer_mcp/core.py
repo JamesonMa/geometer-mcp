@@ -78,6 +78,10 @@ class Figure:
     def add(self, obj: Obj) -> Obj:
         if obj.id in self.objs:
             raise DuplicateObjectError(obj.id)
+        if obj.label is not None:
+            for other in self.objs.values():
+                if other.label == obj.label:
+                    raise DuplicateLabelError(obj.label)
         self._snapshot()
         self.objs[obj.id] = obj
         return obj
@@ -94,7 +98,11 @@ class Figure:
         spec = REGISTRY.get(op_name)
         if spec is None:
             raise UnknownOpError(op_name)
-        obj = Obj(id=self.new_id(spec.returns), kind=spec.returns, op=op_name, params=dict(args))
+        normalized = dict(args)
+        for pname, ptype in spec.params:
+            if ptype == "ref" and pname in normalized:
+                normalized[pname] = self.resolve(normalized[pname]).id
+        obj = Obj(id=self.new_id(spec.returns), kind=spec.returns, op=op_name, params=normalized)
         self._snapshot()
         self.objs[obj.id] = obj
         self.compute()

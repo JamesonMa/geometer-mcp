@@ -46,3 +46,160 @@ def fig_range(f, args):
     target = args["ref"]
     f.set_params(target.id, {"range": [float(args["lo"]), float(args["hi"])]})
     return target
+
+
+# The remaining fig operations are registry actions so the catalog is complete
+# and they can be called on a Figure directly. The MCP server keeps its own
+# session-aware wrappers for fig_new/fig_load (which replace the session).
+
+
+@op(
+    "fig_new",
+    family="fig",
+    params=[],
+    returns="figure",
+    doc="Clear the current figure back to an empty one.",
+    action=True,
+)
+def fig_new_op(f, args):
+    f.clear()
+    f.macros.clear()
+    return {"created": "figure"}
+
+
+@op(
+    "fig_load",
+    family="fig",
+    params=[("path", "string")],
+    returns="figure",
+    doc="Replace the current figure with one loaded from a JSON file.",
+    action=True,
+)
+def fig_load_op(f, args):
+    from ..serialize import load
+
+    loaded = load(args["path"])
+    f._snapshot()
+    f.objs = loaded.objs
+    f._counters = loaded._counters
+    f.macros = loaded.macros
+    f.compute()
+    return {"loaded": args["path"], "objects": len(f.objs)}
+
+
+@op(
+    "fig_save",
+    family="fig",
+    params=[("path", "string")],
+    returns="figure",
+    doc="Save the current figure to a JSON file.",
+    action=True,
+)
+def fig_save_op(f, args):
+    from ..serialize import save
+
+    save(f, args["path"])
+    return {"saved": args["path"], "objects": len(f.objs)}
+
+
+@op(
+    "fig_export_json",
+    family="fig",
+    params=[],
+    returns="figure",
+    doc="Return the current figure as schema-v1 JSON.",
+    action=True,
+)
+def fig_export_json_op(f, args):
+    return f.to_json()
+
+
+@op(
+    "fig_list",
+    family="fig",
+    params=[],
+    returns="figure",
+    doc="List the objects in the current figure.",
+    action=True,
+)
+def fig_list_op(f, args):
+    return {"objects": f.list_objects()}
+
+
+@op(
+    "fig_delete",
+    family="fig",
+    params=[("ref", "ref")],
+    returns="figure",
+    doc="Delete an object and everything depending on it.",
+    action=True,
+)
+def fig_delete_op(f, args):
+    target = args["ref"]
+    f.delete(target)
+    return {"deleted": target.id}
+
+
+@op(
+    "fig_clear",
+    family="fig",
+    params=[],
+    returns="figure",
+    doc="Remove every object from the current figure.",
+    action=True,
+)
+def fig_clear_op(f, args):
+    f.clear()
+    return {"cleared": True}
+
+
+@op(
+    "fig_label",
+    family="fig",
+    params=[("ref", "ref"), ("label", "string")],
+    returns="figure",
+    doc="Give an object a unique label.",
+    action=True,
+)
+def fig_label_op(f, args):
+    target = args["ref"]
+    f.set_label(target, args["label"])
+    return {"labeled": target.id, "label": args["label"]}
+
+
+@op(
+    "fig_clone",
+    family="fig",
+    params=[],
+    returns="figure",
+    doc="Return a copy of the current figure as JSON.",
+    action=True,
+)
+def fig_clone_op(f, args):
+    return f.clone().to_json()
+
+
+@op(
+    "fig_undo",
+    family="fig",
+    params=[],
+    returns="figure",
+    doc="Undo the last change.",
+    action=True,
+)
+def fig_undo_op(f, args):
+    f.undo()
+    return {"undone": True}
+
+
+@op(
+    "fig_redo",
+    family="fig",
+    params=[],
+    returns="figure",
+    doc="Redo the last undone change.",
+    action=True,
+)
+def fig_redo_op(f, args):
+    f.redo()
+    return {"redone": True}

@@ -28,7 +28,7 @@ FAMILIES = {
 # The catalog groups some object kinds together: arcs live with circles,
 # segments/rays/vectors with lines, and the relation tools are meta tools.
 FAMILY_PREFIXES = {
-    "ci": ("ci_", "arc_"),
+    "ci": ("ci_", "arc_", "semi"),
     "ln": ("ln_", "seg_", "ray_", "vec_"),
     "rel": ("check_relation",),
 }

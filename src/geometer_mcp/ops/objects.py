@@ -8,6 +8,7 @@ need lines, circles and arcs as inputs. The remaining line/circle operations
 from __future__ import annotations
 
 from .. import geom
+from ..errors import DegenerateError
 from ..registry import op
 
 
@@ -63,6 +64,21 @@ def ray_two_points(f, args):
 )
 def ci_center_point(f, args):
     return geom.circle_from_center(_pt(args["center"].state), _pt(args["through"].state))
+
+
+@op(
+    "ci_center_radius",
+    family="ci",
+    params=[("center", "ref"), ("r", "number")],
+    returns="circle",
+    doc="The circle with the given centre and radius.",
+)
+def ci_center_radius(f, args):
+    centre = _pt(args["center"].state)
+    radius = float(args["r"])
+    if radius <= geom.EPS:
+        raise DegenerateError("circle of zero radius")
+    return {"center": centre, "r": radius}
 
 
 @op(

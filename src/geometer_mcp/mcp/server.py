@@ -179,8 +179,11 @@ class GeometerServer:
                     "inputSchema": _schema(properties, required),
                 }
             )
-        # The fig session tools are part of the compact core too.
+        # The fig session tools are part of the compact core too. Ones that
+        # also exist in the registry are already listed from there.
         for name, description, schema in SESSION_TOOLS:
+            if name in REGISTRY:
+                continue
             tools.append(
                 {"name": name, "description": description, "inputSchema": schema}
             )

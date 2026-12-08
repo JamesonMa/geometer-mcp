@@ -113,6 +113,18 @@ def ci_semicircle(f, args):
 
 
 @op(
+    "semicircle",
+    family="ci",
+    params=[("a", "ref"), ("b", "ref")],
+    returns="arc",
+    doc="The semicircle with ab as a diameter (the spec's spelling; "
+    "ci_semicircle is the legacy alias).",
+)
+def semicircle(f, args):
+    return ci_semicircle(f, args)
+
+
+@op(
     "arc_minor",
     family="ci",
     params=[("circle", "ref"), ("a", "ref"), ("b", "ref")],

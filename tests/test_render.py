@@ -218,3 +218,20 @@ def test_the_summary_is_sorted_by_id():
     summary = render_snapshot(f)[2]
     ids = [line.split()[0] for line in summary.splitlines() if line.startswith("p")]
     assert ids == sorted(ids)
+
+
+def test_conics_loci_and_point_lists_render():
+    f = Figure()
+    centre = f.call("pt_free", {"x": 0.0, "y": 0.0})
+    other = f.call("pt_free", {"x": 1.0, "y": 0.0})
+    first = f.call("cn_ellipse", {"center": centre, "a": 2.0, "b": 1.0})
+    second = f.call("cn_ellipse", {"center": other, "a": 2.0, "b": 1.0})
+    focus = f.call("pt_free", {"x": 0.0, "y": 3.0})
+    d1 = f.call("pt_free", {"x": -1.0, "y": 2.0})
+    d2 = f.call("pt_free", {"x": 1.0, "y": 2.0})
+    directrix = f.call("ln_two_points", {"a": d1, "b": d2})
+    f.call("cn_parabola", {"focus": focus, "directrix": directrix})
+    f.call("lo_function_graph", {"coefficients": [0.0, 0.5, 1.0], "lo": -1.0, "hi": 1.0})
+    f.call("cn_intersections", {"c1": first, "c2": second})
+    png, _svg, _summary = render_snapshot(f)
+    assert png.startswith(PNG_MAGIC)

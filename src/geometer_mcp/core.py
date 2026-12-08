@@ -56,6 +56,7 @@ class Figure:
         "polygon": "g",
         "conic": "k",
         "locus": "u",
+        "point_list": "q",
     }
 
     def __init__(self) -> None:

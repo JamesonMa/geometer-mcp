@@ -1,8 +1,10 @@
 from . import (  # noqa: F401  (imports register operations)
     circles,
     classical,
+    conics,
     intersections,
     lines,
+    loci,
     macros,
     measure,
     objects,

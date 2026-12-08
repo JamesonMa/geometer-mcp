@@ -26,6 +26,9 @@ SEGMENT_COLOR = "#3b6ea5"
 CIRCLE_COLOR = "#c05621"
 ARC_COLOR = "#c05621"
 POLYGON_COLOR = "#3b6ea5"
+CONIC_COLOR = "#805ad5"
+LOCUS_COLOR = "#2c7a7b"
+POINT_LIST_COLOR = "#2c7a7b"
 VECTOR_COLOR = "#2f855a"
 MEASUREMENT_COLOR = "#6b46c1"
 PREDICATE_COLOR = "#6b46c1"
@@ -53,7 +56,13 @@ def _collect_points(figure: Figure) -> list[tuple[float, float]]:
             pts.append(tuple(st["a"]))
             pts.append(tuple(st["b"]))
         elif "center" in st and "r" in st:
-            pts.append(tuple(st["center"]))
+            cx, cy = st["center"]
+            pts.extend([(cx - st["r"], cy - st["r"]), (cx + st["r"], cy + st["r"])])
+        elif "branches" in st:
+            for branch in st["branches"]:
+                pts.extend(tuple(p) for p in branch)
+        elif "points" in st:
+            pts.extend(tuple(p) for p in st["points"])
         elif "pts" in st:
             pts.extend(tuple(p) for p in st["pts"])
     return pts
@@ -127,6 +136,38 @@ def _draw_object(ax, obj, bounds, labels: bool):
     if "lines" in st:
         for line in st["lines"]:
             _draw_line(ax, line["a"], line["b"], bounds, LINE_COLOR, LINE_WIDTH, zorder=1)
+        return
+
+    if "branches" in st:
+        for branch in st["branches"]:
+            if len(branch) >= 2:
+                ax.plot(
+                    [p[0] for p in branch],
+                    [p[1] for p in branch],
+                    color=CONIC_COLOR,
+                    linewidth=LINE_WIDTH,
+                    zorder=2,
+                )
+        return
+
+    if "points" in st:
+        for p in st["points"]:
+            ax.plot(
+                [p[0]], [p[1]], marker="o", markersize=POINT_SIZE / 20,
+                color=POINT_LIST_COLOR, zorder=3,
+            )
+        return
+
+    if "pts" in st and kind == "locus":
+        pts = [tuple(p) for p in st["pts"]]
+        if len(pts) >= 2:
+            ax.plot(
+                [p[0] for p in pts],
+                [p[1] for p in pts],
+                color=LOCUS_COLOR,
+                linewidth=LINE_WIDTH,
+                zorder=2,
+            )
         return
 
     if "pts" in st:

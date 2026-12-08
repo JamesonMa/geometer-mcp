@@ -1,0 +1,115 @@
+{
+  "metadata": {
+    "counters": {
+      "l": 3,
+      "p": 7
+    },
+    "macros": {}
+  },
+  "objects": [
+    {
+      "id": "p0",
+      "kind": "free_point",
+      "label": "A",
+      "op": "pt_free",
+      "params": {
+        "x": 2.0,
+        "y": 9.797958971132712
+      }
+    },
+    {
+      "id": "p1",
+      "kind": "free_point",
+      "label": "B",
+      "op": "pt_free",
+      "params": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "p2",
+      "kind": "free_point",
+      "label": "C",
+      "op": "pt_free",
+      "params": {
+        "x": 12.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "p3",
+      "kind": "point",
+      "label": "E",
+      "op": "pt_division",
+      "params": {
+        "a": "p1",
+        "b": "p2",
+        "internal": true,
+        "ratio": 0.7142857142857143
+      }
+    },
+    {
+      "id": "p4",
+      "kind": "point",
+      "label": "M",
+      "op": "pt_midpoint",
+      "params": {
+        "a": "p1",
+        "b": "p2"
+      }
+    },
+    {
+      "id": "l0",
+      "kind": "line",
+      "label": null,
+      "op": "ln_two_points",
+      "params": {
+        "a": "p0",
+        "b": "p3"
+      }
+    },
+    {
+      "id": "l1",
+      "kind": "line",
+      "label": null,
+      "op": "ln_perpendicular",
+      "params": {
+        "line": "l0",
+        "through": "p1"
+      }
+    },
+    {
+      "id": "p5",
+      "kind": "point",
+      "label": "D",
+      "op": "ix_line_line",
+      "params": {
+        "l1": "l1",
+        "l2": "l0"
+      }
+    },
+    {
+      "id": "l2",
+      "kind": "line",
+      "label": null,
+      "op": "ln_two_points",
+      "params": {
+        "a": "p0",
+        "b": "p4"
+      }
+    },
+    {
+      "id": "p6",
+      "kind": "point",
+      "label": "S",
+      "op": "ix_line_line",
+      "params": {
+        "l1": "l1",
+        "l2": "l2"
+      }
+    }
+  ],
+  "relations": [],
+  "schema": 1
+}

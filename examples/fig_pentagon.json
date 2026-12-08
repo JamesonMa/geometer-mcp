@@ -1,0 +1,127 @@
+{
+  "metadata": {
+    "counters": {
+      "c": 1,
+      "p": 8
+    },
+    "macros": {}
+  },
+  "objects": [
+    {
+      "id": "p0",
+      "kind": "free_point",
+      "label": "O",
+      "op": "pt_free",
+      "params": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "p1",
+      "kind": "free_point",
+      "label": "V",
+      "op": "pt_free",
+      "params": {
+        "x": 1.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "c0",
+      "kind": "circle",
+      "label": null,
+      "op": "ci_center_point",
+      "params": {
+        "center": "p0",
+        "through": "p1"
+      }
+    },
+    {
+      "id": "p2",
+      "kind": "point",
+      "label": "A",
+      "op": "pt_on_circle",
+      "params": {
+        "angle": 90.0,
+        "circle": "c0",
+        "range": [
+          90.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "id": "p3",
+      "kind": "point",
+      "label": "B",
+      "op": "pt_on_circle",
+      "params": {
+        "angle": 162.0,
+        "circle": "c0",
+        "range": [
+          162.0,
+          162.0
+        ]
+      }
+    },
+    {
+      "id": "p4",
+      "kind": "point",
+      "label": "C",
+      "op": "pt_on_circle",
+      "params": {
+        "angle": 234.0,
+        "circle": "c0",
+        "range": [
+          234.0,
+          234.0
+        ]
+      }
+    },
+    {
+      "id": "p5",
+      "kind": "point",
+      "label": "D",
+      "op": "pt_on_circle",
+      "params": {
+        "angle": 306.0,
+        "circle": "c0",
+        "range": [
+          306.0,
+          306.0
+        ]
+      }
+    },
+    {
+      "id": "p6",
+      "kind": "point",
+      "label": "E",
+      "op": "pt_on_circle",
+      "params": {
+        "angle": 18.0,
+        "circle": "c0",
+        "range": [
+          18.0,
+          18.0
+        ]
+      }
+    },
+    {
+      "id": "p7",
+      "kind": "point",
+      "label": "P",
+      "op": "pt_on_circle",
+      "params": {
+        "angle": 198.0,
+        "circle": "c0",
+        "range": [
+          162.5,
+          233.5
+        ]
+      }
+    }
+  ],
+  "relations": [],
+  "schema": 1
+}

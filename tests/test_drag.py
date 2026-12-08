@@ -8,8 +8,11 @@ picture it hands back.
 
 import json
 
+import pytest
+
 from geometer_mcp.core import Figure
 from geometer_mcp.drag import drag_test
+from geometer_mcp.errors import UnknownObjectError
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -141,10 +144,14 @@ def test_report_counts_add_up_and_carry_seed():
 
 
 def test_a_bad_expression_is_rejected_before_sampling():
-    import pytest
-
     from geometer_mcp.errors import ParseError
 
     f, _ids, _circle = build_pentagon()
     with pytest.raises(ParseError):
         drag_test(f, "dist(P, A", n=5, seed=10)
+
+
+def test_an_unknown_label_is_rejected_before_sampling():
+    f, _ids, _circle = build_pentagon()
+    with pytest.raises(UnknownObjectError):
+        drag_test(f, "dist(P, Z) == 0", n=5, seed=11)

@@ -169,8 +169,11 @@ def drag_test(
     ``exact`` is accepted for interface symmetry; the spec keeps exact checks
     off the per-sample path, so it has no effect here.
     """
-    # A malformed expression is a caller error, not a failed sample.
+    # A malformed expression is a caller error, not a failed sample. Evaluating
+    # once up front also resolves every reference, so an unknown label raises
+    # here instead of silently poisoning the sample denominator.
     node = parse(expr)
+    evaluate_detailed(node, figure)
     overrides = dict(ranges or {})
     figure_json = figure.to_json()
     scale = _figure_scale(figure)

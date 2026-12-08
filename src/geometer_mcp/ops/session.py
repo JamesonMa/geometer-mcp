@@ -1,4 +1,5 @@
 from ..core import Figure
+from ..registry import op
 
 
 def fig_new() -> Figure:
@@ -31,3 +32,17 @@ def fig_undo(f: Figure) -> None:
 
 def fig_redo(f: Figure) -> None:
     f.redo()
+
+
+@op(
+    "fig_range",
+    family="fig",
+    params=[("ref", "ref"), ("lo", "number"), ("hi", "number")],
+    returns="range",
+    doc="Restrict a parameter to the interval [lo, hi] during drag-tests.",
+    action=True,
+)
+def fig_range(f, args):
+    target = args["ref"]
+    f.set_params(target.id, {"range": [float(args["lo"]), float(args["hi"])]})
+    return target

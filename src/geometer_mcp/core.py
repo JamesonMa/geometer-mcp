@@ -63,6 +63,7 @@ class Figure:
         self._counters: dict[str, int] = {}
         self._undo: list[dict] = []
         self._redo: list[dict] = []
+        self.macros: dict[str, dict] = {}
 
     # ---- ids and lookup -------------------------------------------------
 
@@ -128,7 +129,11 @@ class Figure:
                     resolved[pname] = value
             return spec.fn(self, resolved)
 
-        obj = Obj(id=self.new_id(spec.returns), kind=spec.returns, op=op_name, params=normalized)
+        returns = spec.returns
+        if returns == "source":
+            # transforms inherit the kind of the object they transform
+            returns = self.resolve(normalized["obj"]).kind
+        obj = Obj(id=self.new_id(returns), kind=returns, op=op_name, params=normalized)
         self._snapshot()
         self.objs[obj.id] = obj
         try:
@@ -245,13 +250,17 @@ class Figure:
                 }
                 for obj in self.objs.values()
             ],
-            "metadata": {"counters": dict(self._counters)},
+            "metadata": {
+                "counters": dict(self._counters),
+                "macros": copy.deepcopy(self.macros),
+            },
         }
 
     @classmethod
     def from_json(cls, data: dict) -> Figure:
         figure = cls()
         figure._counters = dict(data.get("metadata", {}).get("counters", {}))
+        figure.macros = copy.deepcopy(data.get("metadata", {}).get("macros", {}))
         for entry in data.get("objects", []):
             obj = Obj(
                 id=entry["id"],
@@ -289,6 +298,7 @@ class Figure:
 
     def _restore(self, data: dict) -> None:
         self._counters = dict(data.get("metadata", {}).get("counters", {}))
+        self.macros = copy.deepcopy(data.get("metadata", {}).get("macros", {}))
         self.objs = {}
         for entry in data.get("objects", []):
             obj = Obj(

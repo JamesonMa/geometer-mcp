@@ -61,7 +61,7 @@ def test_every_family_is_known():
 
 
 def test_every_parameter_has_a_known_type():
-    known = {"ref", "number", "string", "boolean", "pointlist"}
+    known = {"ref", "number", "integer", "string", "boolean", "pointlist", "array", "object"}
     for name, spec in REGISTRY.items():
         for pname, ptype in spec.params:
             assert ptype in known, f"{name}.{pname} has unknown type {ptype}"

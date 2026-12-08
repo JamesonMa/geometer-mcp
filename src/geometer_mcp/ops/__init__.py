@@ -3,6 +3,7 @@ from . import (  # noqa: F401  (imports register operations)
     classical,
     intersections,
     lines,
+    macros,
     measure,
     objects,
     points,
@@ -10,4 +11,5 @@ from . import (  # noqa: F401  (imports register operations)
     predicates,
     relations,
     session,
+    transforms,
 )

@@ -5,6 +5,7 @@ import math
 import pytest
 
 from geometer_mcp.core import Figure
+from geometer_mcp.drag import drag_test
 from geometer_mcp.errors import NotSupportedError
 
 
@@ -176,3 +177,22 @@ def test_fig_range_records_a_parameter_interval():
     p = f.call("pt_on_circle", {"circle": circle, "angle": 100.0})
     f.call("fig_range", {"ref": p, "lo": 80.0, "hi": 120.0})
     assert p.params["range"] == [80.0, 120.0]
+
+
+def test_fig_range_constrains_a_free_point_on_both_axes():
+    f = Figure()
+    a = point(f, 5.0, 5.0)
+    far = point(f, 0.0, 100.0)
+    f.set_label(a.id, "A")
+    f.call("fig_range", {"ref": a, "lo": 0.0, "hi": 10.0})
+    assert a.params["range"] == {"x": [0.0, 10.0], "y": [0.0, 10.0]}
+
+    report = drag_test(
+        f,
+        "x(A) >= 0 and x(A) <= 10",
+        n=60,
+        seed=4,
+        ranges={far.id: {"x": [0.0, 0.0], "y": [100.0, 100.0]}},
+    )
+    assert report.fails == 0
+    assert report.holds == report.valid

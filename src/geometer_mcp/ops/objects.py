@@ -130,7 +130,7 @@ def arc_three_points(f, args):
         start, end = a0, a0 + sweep_ccw
     else:
         start, end = a0, a0 - geom.ccw_sweep(a2, a0)
-    return {"center": center, "r": r, "start": start, "end": end, "ccw": ccw}
+    return geom.arc_state(center, r, start, end, ccw)
 
 
 @op(
@@ -142,10 +142,6 @@ def arc_three_points(f, args):
 )
 def arc_center_angles(f, args):
     center = _pt(args["center"].state)
-    return {
-        "center": center,
-        "r": float(args["r"]),
-        "start": float(args["start"]),
-        "end": float(args["end"]),
-        "ccw": True,
-    }
+    return geom.arc_state(
+        center, float(args["r"]), args["start"], args["end"], ccw=True
+    )

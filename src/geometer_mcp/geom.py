@@ -92,6 +92,32 @@ def point_at_angle(center, r, degrees):
     return (center[0] + r * math.cos(rad), center[1] + r * math.sin(rad))
 
 
+def arc_state(center, r, start, end, ccw=True):
+    """A normalised arc state.
+
+    The stored ``end`` always lies on the requested side of ``start``: for a
+    counter-clockwise arc it is ``start + sweep`` (so an arc from 350 to 10
+    stores end 370, not 10). This keeps interpolation, measurement and
+    rendering agreeing across the 0-degree seam.
+    """
+    if r <= EPS:
+        raise DegenerateError("arc of zero radius")
+    start = float(start)
+    end = float(end)
+    if end != start:
+        if ccw:
+            end = start + (end - start) % 360.0
+        else:
+            end = start - (start - end) % 360.0
+    return {
+        "center": (center[0], center[1]),
+        "r": float(r),
+        "start": start,
+        "end": end,
+        "ccw": bool(ccw),
+    }
+
+
 def ccw_sweep(start_deg, end_deg):
     """Counterclockwise sweep from start to end, in (0, 360]."""
     sweep = (end_deg - start_deg) % 360.0

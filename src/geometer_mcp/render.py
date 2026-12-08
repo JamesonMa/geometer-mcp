@@ -192,7 +192,12 @@ def _draw_object(ax, obj, bounds, labels: bool):
         centre = tuple(st["center"])
         start = st["start"]
         end = st["end"]
-        sweep = (end - start) % 360.0
+        # Matplotlib draws counter-clockwise; a clockwise arc is the same set
+        # drawn from its other end.
+        if st.get("ccw", True):
+            theta1, sweep = start, (end - start) % 360.0
+        else:
+            theta1, sweep = end, (start - end) % 360.0
         if sweep <= 0:
             sweep = 360.0
         ax.add_patch(
@@ -200,8 +205,8 @@ def _draw_object(ax, obj, bounds, labels: bool):
                 centre,
                 2 * st["r"],
                 2 * st["r"],
-                theta1=start,
-                theta2=start + sweep,
+                theta1=theta1,
+                theta2=theta1 + sweep,
                 color=ARC_COLOR,
                 linewidth=CIRCLE_WIDTH,
                 zorder=2,

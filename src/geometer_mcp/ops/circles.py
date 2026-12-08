@@ -103,13 +103,9 @@ def ci_semicircle(f, args):
     a, b = _pt(args["a"].state), _pt(args["b"].state)
     center = geom.lerp(a, b, 0.5)
     r = geom.dist(a, b) / 2.0
-    return {
-        "center": center,
-        "r": r,
-        "start": geom.angle_of(a, center),
-        "end": geom.angle_of(b, center),
-        "ccw": True,
-    }
+    return geom.arc_state(
+        center, r, geom.angle_of(a, center), geom.angle_of(b, center), ccw=True
+    )
 
 
 @op(

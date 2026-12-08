@@ -164,6 +164,23 @@ def test_arc_through_three_points_in_the_lower_half():
     assert st["end"] == pytest.approx(360.0, abs=1e-9)
 
 
+def test_arc_angles_that_wrap_through_zero_use_the_ccw_sweep():
+    f = Figure()
+    centre = f.call("pt_free", {"x": 0.0, "y": 0.0})
+    arc = f.call(
+        "arc_center_angles",
+        {"center": centre, "r": 1.0, "start": 350.0, "end": 10.0},
+    )
+    st = f.objs[arc.id].state
+    assert st["end"] == pytest.approx(370.0)
+
+    middle = f.call("pt_on_arc", {"arc": arc, "t": 0.5})
+    assert dist(xy(f, middle.id), (1.0, 0.0)) < 1e-9
+
+    measure = f.call("ms_arc_measure", {"arc": arc})
+    assert measure.state["value"] == pytest.approx(20.0)
+
+
 def test_diameter_circle():
     f = Figure()
     a = f.call("pt_free", {"x": 0.0, "y": 0.0}).id

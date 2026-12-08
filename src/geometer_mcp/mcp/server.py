@@ -388,8 +388,12 @@ class GeometerServer:
                 payload = self.call_tool(name, params.get("arguments") or {})
             except GeometerError as exc:
                 return self._error(request_id, -32000, str(exc), _snake(type(exc).__name__))
-            except (KeyError, TypeError, ValueError) as exc:
+            except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
                 return self._error(request_id, -32602, str(exc), "invalid_params")
+            except Exception as exc:  # noqa: BLE001 - never kill the server
+                return self._error(
+                    request_id, -32603, f"{type(exc).__name__}: {exc}", "internal_error"
+                )
             return self._ok(request_id, self._tool_result(payload))
         return self._error(request_id, -32601, f"unknown method {method!r}", "unknown_method")
 
@@ -439,7 +443,15 @@ def run_stdio(server: GeometerServer, instream=None, outstream=None) -> None:
         except json.JSONDecodeError as exc:
             response = GeometerServer._error(None, -32700, f"parse error: {exc}", "parse_error")
         else:
-            response = server.handle(message)
+            try:
+                response = server.handle(message)
+            except Exception as exc:  # noqa: BLE001 - one bad call must not stop the loop
+                response = GeometerServer._error(
+                    message.get("id") if isinstance(message, dict) else None,
+                    -32603,
+                    f"{type(exc).__name__}: {exc}",
+                    "internal_error",
+                )
         if response is not None:
             outstream.write((json.dumps(response) + "\n").encode("utf-8"))
             outstream.flush()

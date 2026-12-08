@@ -44,7 +44,13 @@ def fig_redo(f: Figure) -> None:
 )
 def fig_range(f, args):
     target = args["ref"]
-    f.set_params(target.id, {"range": [float(args["lo"]), float(args["hi"])]})
+    lo, hi = float(args["lo"]), float(args["hi"])
+    # A free point has two independent axes; a scalar parameter has one.
+    if "x" in target.params and "y" in target.params:
+        interval = {"x": [lo, hi], "y": [lo, hi]}
+    else:
+        interval = [lo, hi]
+    f.set_params(target.id, {"range": interval})
     return target
 
 

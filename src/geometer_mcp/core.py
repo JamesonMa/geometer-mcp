@@ -250,6 +250,7 @@ class Figure:
                 }
                 for obj in self.objs.values()
             ],
+            "relations": [],
             "metadata": {
                 "counters": dict(self._counters),
                 "macros": copy.deepcopy(self.macros),

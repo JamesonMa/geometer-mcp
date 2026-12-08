@@ -1,0 +1,33 @@
+"""Save and load figures as schema-v1 JSON.
+
+The object list is written in construction order with stable ids and the id
+counters, so replaying it rebuilds the same graph. Parameter ranges travel in
+each object's ``params``.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .core import Figure
+
+
+def dumps(figure: Figure, indent: int = 2) -> str:
+    """Serialise a figure to JSON text deterministically."""
+    return json.dumps(figure.to_json(), indent=indent, sort_keys=True)
+
+
+def loads(text: str) -> Figure:
+    """Rebuild a figure from JSON text and recompute every object."""
+    return Figure.from_json(json.loads(text))
+
+
+def save(figure: Figure, path: str | Path) -> None:
+    """Write a figure to a JSON file."""
+    Path(path).write_text(dumps(figure), encoding="utf-8")
+
+
+def load(path: str | Path) -> Figure:
+    """Read a figure from a JSON file."""
+    return loads(Path(path).read_text(encoding="utf-8"))

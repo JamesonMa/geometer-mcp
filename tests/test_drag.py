@@ -7,7 +7,6 @@ picture it hands back.
 """
 
 import json
-import math
 
 from geometer_mcp.core import Figure
 from geometer_mcp.drag import drag_test
@@ -82,7 +81,7 @@ def test_degenerate_samples_excluded():
 
 
 def test_state_restored():
-    f, ids, circle = build_pentagon()
+    f, _ids, _circle = build_pentagon()
     before = json.dumps(f.to_json(), sort_keys=True)
     drag_test(f, PENTAGON_RELATION, n=10, seed=4)
     after = json.dumps(f.to_json(), sort_keys=True)
@@ -90,7 +89,7 @@ def test_state_restored():
 
 
 def test_pentagon_arc_relation_holds():
-    f, ids, circle = build_pentagon()
+    f, _ids, _circle = build_pentagon()
     report = drag_test(f, PENTAGON_RELATION, n=60, seed=5)
 
     assert report.invalid == 0
@@ -102,7 +101,7 @@ def test_pentagon_arc_relation_holds():
 
 
 def test_pentagon_fails_off_arc():
-    f, ids, circle = build_pentagon(p_lo=0.0, p_hi=360.0)
+    f, _ids, _circle = build_pentagon(p_lo=0.0, p_hi=360.0)
     report = drag_test(f, PENTAGON_RELATION, n=120, seed=6)
 
     assert report.invalid == 0
@@ -126,13 +125,13 @@ def test_inconclusive_when_too_fragile():
 
 
 def test_png_attached():
-    f, ids, circle = build_pentagon()
+    f, _ids, _circle = build_pentagon()
     report = drag_test(f, PENTAGON_RELATION, n=10, seed=8)
     assert report.png.startswith(PNG_MAGIC)
 
 
 def test_report_counts_add_up_and_carry_seed():
-    f, ids, circle = build_pentagon(p_lo=0.0, p_hi=360.0)
+    f, _ids, _circle = build_pentagon(p_lo=0.0, p_hi=360.0)
     report = drag_test(f, PENTAGON_RELATION, n=25, seed=9)
 
     assert report.total == report.valid + report.invalid
@@ -146,6 +145,6 @@ def test_a_bad_expression_is_rejected_before_sampling():
 
     from geometer_mcp.errors import ParseError
 
-    f, ids, circle = build_pentagon()
+    f, _ids, _circle = build_pentagon()
     with pytest.raises(ParseError):
         drag_test(f, "dist(P, A", n=5, seed=10)

@@ -37,22 +37,22 @@ def build_pentagon(radius=1.0):
 
 
 def test_render_produces_a_png():
-    f, ids, circle = build_pentagon()
-    png, svg, summary = render_snapshot(f)
+    f, _ids, _circle = build_pentagon()
+    png, _svg, _summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
     assert len(png) > 1000
 
 
 def test_render_produces_an_svg():
-    f, ids, circle = build_pentagon()
-    png, svg, summary = render_snapshot(f)
+    f, _ids, _circle = build_pentagon()
+    _png, svg, _summary = render_snapshot(f)
     assert "<svg" in svg
     assert svg.rstrip().endswith("</svg>")
 
 
 def test_the_summary_lists_the_objects():
-    f, ids, circle = build_pentagon()
-    png, svg, summary = render_snapshot(f)
+    f, _ids, _circle = build_pentagon()
+    _png, _svg, summary = render_snapshot(f)
     for name in ("A", "B", "C", "D", "E"):
         assert name in summary
     assert "p0" in summary
@@ -63,14 +63,14 @@ def test_the_summary_gives_coordinates():
     f = Figure()
     a = f.call("pt_free", {"x": 1.5, "y": -2.5})
     f.set_label(a.id, "A")
-    png, svg, summary = render_snapshot(f)
+    _png, _svg, summary = render_snapshot(f)
     assert "1.5" in summary
     assert "-2.5" in summary
 
 
 def test_an_empty_figure_renders():
     f = Figure()
-    png, svg, summary = render_snapshot(f)
+    png, svg, _summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
     assert "<svg" in svg
 
@@ -78,7 +78,7 @@ def test_an_empty_figure_renders():
 def test_rendering_is_deterministic():
     """The same figure must render to the same bytes, or a figure cannot be
     compared against a saved one."""
-    f, ids, circle = build_pentagon()
+    f, _ids, _circle = build_pentagon()
     png1, svg1, summary1 = render_snapshot(f)
     png2, svg2, summary2 = render_snapshot(f)
     assert png1 == png2
@@ -112,14 +112,14 @@ def test_the_aspect_ratio_is_equal():
 
 
 def test_the_size_is_configurable():
-    f, ids, circle = build_pentagon()
+    f, _ids, _circle = build_pentagon()
     small = render_snapshot(f, size=(200, 150))[0]
     large = render_snapshot(f, size=(800, 600))[0]
     assert len(small) != len(large)
 
 
 def test_labels_can_be_switched_off():
-    f, ids, circle = build_pentagon()
+    f, _ids, _circle = build_pentagon()
     with_labels = render_snapshot(f, labels=True)[2]
     without = render_snapshot(f, labels=False)[2]
     assert "A" in with_labels
@@ -133,7 +133,7 @@ def test_measurements_can_be_displayed():
     b = f.call("pt_free", {"x": 4.0, "y": 0.0})
     f.set_label(a.id, "A")
     f.set_label(b.id, "B")
-    png, svg, summary = render_snapshot(f, measurements=["dist(A, B)"])
+    _png, _svg, summary = render_snapshot(f, measurements=["dist(A, B)"])
     assert "4" in summary
 
 
@@ -141,7 +141,7 @@ def test_a_measurement_that_fails_does_not_break_the_render():
     f = Figure()
     a = f.call("pt_free", {"x": 0.0, "y": 0.0})
     f.set_label(a.id, "A")
-    png, svg, summary = render_snapshot(f, measurements=["dist(A, Q)"])
+    png, _svg, _summary = render_snapshot(f, measurements=["dist(A, Q)"])
     assert png.startswith(PNG_MAGIC)
 
 
@@ -151,7 +151,7 @@ def test_every_object_kind_renders_without_error():
     a = f.call("pt_free", {"x": 0.0, "y": 0.0})
     b = f.call("pt_free", {"x": 4.0, "y": 0.0})
     c = f.call("pt_free", {"x": 0.0, "y": 3.0})
-    d = f.call("pt_free", {"x": 1.0, "y": 1.0})
+    f.call("pt_free", {"x": 1.0, "y": 1.0})
 
     f.call("ln_two_points", {"a": a, "b": b})
     f.call("seg_two_points", {"a": a, "b": b})
@@ -166,7 +166,7 @@ def test_every_object_kind_renders_without_error():
     f.call("ms_distance", {"a": a, "b": b})
     f.call("pr_collinear", {"a": a, "b": b, "c": c})
 
-    png, svg, summary = render_snapshot(f)
+    png, svg, _summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
     assert "<svg" in svg
 
@@ -178,7 +178,7 @@ def test_a_line_list_renders():
     circle = f.call("ci_center_point", {"center": a, "through": v})
     p = f.call("pt_free", {"x": 6.0, "y": 0.0})
     f.call("ln_tangents_from", {"p": p, "circle": circle})
-    png, svg, summary = render_snapshot(f)
+    png, _svg, _summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
 
 
@@ -188,7 +188,7 @@ def test_the_view_is_fitted_to_the_figure():
     a = f.call("pt_free", {"x": 1000.0, "y": 2000.0})
     b = f.call("pt_free", {"x": 1004.0, "y": 2000.0})
     f.call("ln_two_points", {"a": a, "b": b})
-    png, svg, summary = render_snapshot(f)
+    png, _svg, summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
     # the coordinates in the summary are the real ones
     assert "1000" in summary
@@ -197,7 +197,7 @@ def test_the_view_is_fitted_to_the_figure():
 def test_a_single_point_figure_renders():
     f = Figure()
     f.call("pt_free", {"x": 0.0, "y": 0.0})
-    png, svg, summary = render_snapshot(f)
+    png, _svg, _summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
 
 
@@ -206,7 +206,7 @@ def test_coincident_points_do_not_break_the_view():
     a = f.call("pt_free", {"x": 1.0, "y": 1.0})
     b = f.call("pt_free", {"x": 1.0, "y": 1.0})
     f.call("pt_midpoint", {"a": a, "b": b})
-    png, svg, summary = render_snapshot(f)
+    png, _svg, _summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
 
 

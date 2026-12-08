@@ -8,16 +8,15 @@ picture can be compared against a fresh one.
 from __future__ import annotations
 
 import io
-import math
 
 import matplotlib
 
 matplotlib.use("Agg")
 
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import Arc, Circle, FancyArrow, Polygon  # noqa: E402
+import matplotlib.pyplot as plt
+from matplotlib.patches import Arc, Circle, FancyArrow, Polygon
 
-from .core import Figure  # noqa: E402
+from .core import Figure
 
 # colours and styles
 POINT_COLOR = "#1f2933"

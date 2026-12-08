@@ -1,0 +1,130 @@
+"""Tests for the generated MCP tool surface and the server session."""
+
+import pytest
+
+from geometer_mcp.errors import UnknownOpError
+from geometer_mcp.fixtures import build_pentagon
+from geometer_mcp.mcp.server import GeometerServer
+from geometer_mcp.registry import REGISTRY
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def test_every_registry_op_has_a_tool_with_a_schema():
+    server = GeometerServer()
+    tools = {tool["name"]: tool for tool in server.list_tools()}
+
+    assert len(tools) >= 145
+    for name in REGISTRY:
+        assert name in tools, f"missing tool for {name}"
+    for tool in tools.values():
+        schema = tool["inputSchema"]
+        assert schema["type"] == "object"
+        assert schema["properties"] is not None
+
+
+def test_construct_and_measure_over_the_tool_surface():
+    server = GeometerServer()
+    a = server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    b = server.call_tool("pt_free", {"x": 3.0, "y": 4.0})
+    distance = server.call_tool("ms_distance", {"a": a["id"], "b": b["id"]})
+
+    assert distance["state"]["value"] == 5.0
+    assert distance["state"]["kind"] == "number"
+
+
+def test_batch_executes_several_calls():
+    server = GeometerServer()
+    calls = [
+        {"tool": "pt_free", "args": {"x": float(i), "y": 0.0}} for i in range(5)
+    ]
+    results = server.call_tool("batch", {"calls": calls})
+
+    assert len(results) == 5
+    assert all(item["ok"] for item in results)
+    assert len({item["result"]["id"] for item in results}) == 5
+
+
+def test_compact_mode_hides_the_extended_families():
+    full = {tool["name"] for tool in GeometerServer().list_tools()}
+    compact = {tool["name"] for tool in GeometerServer(compact=True).list_tools()}
+
+    assert len(compact) < len(full)
+    assert "pt_free" in compact
+    assert "batch" in compact
+    assert "pg_regular" not in compact
+    assert "cn_ellipse" not in compact
+
+
+def test_catalog_lists_the_operations():
+    server = GeometerServer()
+    catalog = server.call_tool("catalog", {})
+    text = catalog["markdown"]
+
+    assert "pt_free" in text
+    assert "|" in text
+
+
+def test_snapshot_returns_a_png_and_a_summary():
+    server = GeometerServer()
+    a = server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 4.0, "y": 0.0})
+    server.call_tool("fig_label", {"ref": a["id"], "label": "A"})
+    snapshot = server.call_tool("snapshot", {"measurements": ["dist(A, p1)"]})
+
+    assert snapshot["_image"].startswith(PNG_MAGIC)
+    assert "A" in snapshot["summary"]
+
+
+def test_check_relation_meta_tool():
+    server = GeometerServer()
+    server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 3.0, "y": 4.0})
+    report = server.call_tool("check_relation", {"expr": "dist(p0, p1) == 5"})
+
+    assert report["holds"] is True
+    assert abs(report["residual"]) < 1e-9
+
+
+def test_check_relation_can_run_exactly():
+    server = GeometerServer()
+    server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 3.0, "y": 4.0})
+    report = server.call_tool(
+        "check_relation", {"expr": "dist(p0, p1) == 5", "exact": True}
+    )
+    assert report["exact"]["status"] == "verified"
+
+
+def test_drag_test_meta_tool_attaches_a_picture():
+    report = GeometerServer(figure=build_pentagon()).call_tool(
+        "drag_test",
+        {
+            "expr": "dist(P, A) + dist(P, D) == dist(P, B) + dist(P, C) + dist(P, E)",
+            "n": 5,
+            "seed": 1,
+        },
+    )
+    assert report["valid"] > 0
+    assert report["holds"] == report["valid"]
+    assert report["_image"].startswith(PNG_MAGIC)
+
+
+def test_session_figure_tools():
+    server = GeometerServer()
+    created = server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("fig_label", {"ref": created["id"], "label": "A"})
+    listing = server.call_tool("fig_list", {})
+    assert any(item["label"] == "A" for item in listing["objects"])
+
+    exported = server.call_tool("fig_export_json", {})
+    assert exported["schema"] == 1
+
+    server.call_tool("fig_new", {})
+    assert server.call_tool("fig_list", {})["objects"] == []
+
+
+def test_an_unknown_tool_is_an_error():
+    server = GeometerServer()
+    with pytest.raises(UnknownOpError):
+        server.call_tool("no_such_tool", {})

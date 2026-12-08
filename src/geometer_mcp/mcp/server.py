@@ -1,0 +1,449 @@
+"""The MCP tool surface, generated from the operation registry.
+
+The server holds one figure per session. Every registry operation becomes a
+tool whose input schema is generated from ``OpSpec.params``; the five meta
+tools add batching, discovery, relation checking, drag-testing and snapshots.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+import sys
+
+from ..core import Figure, Obj
+from ..errors import GeometerError, UnknownOpError
+from ..registry import REGISTRY
+
+PROTOCOL_VERSION = "2024-11-05"
+SERVER_NAME = "geometer-mcp"
+SERVER_VERSION = "0.1.0"
+
+META_NAMES = {"batch", "catalog", "check_relation", "drag_test", "snapshot"}
+COMPACT_FAMILIES = {"fig", "pt", "ix", "ln", "ci", "ms", "pr"}
+
+PARAM_TYPES = {
+    "ref": {"type": "string", "description": "object id or label"},
+    "pointlist": {"type": "array", "items": {"type": "string"}},
+    "number": {"type": "number"},
+    "integer": {"type": "integer"},
+    "string": {"type": "string"},
+    "boolean": {"type": "boolean"},
+    "array": {"type": "array"},
+    "object": {"type": "object"},
+}
+
+
+def _schema(properties: dict, required: list[str] | None = None) -> dict:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(required or []),
+    }
+
+
+SESSION_TOOLS = [
+    ("fig_new", "Start a new empty figure.", _schema({})),
+    (
+        "fig_load",
+        "Load a figure from a JSON file.",
+        _schema({"path": {"type": "string"}}, ["path"]),
+    ),
+    (
+        "fig_save",
+        "Save the current figure to a JSON file.",
+        _schema({"path": {"type": "string"}}, ["path"]),
+    ),
+    ("fig_export_json", "Return the current figure as schema-v1 JSON.", _schema({})),
+    ("fig_list", "List the objects in the current figure.", _schema({})),
+    (
+        "fig_delete",
+        "Delete an object and everything that depends on it.",
+        _schema({"ref": {"type": "string"}}, ["ref"]),
+    ),
+    ("fig_clear", "Remove every object but keep the figure.", _schema({})),
+    (
+        "fig_label",
+        "Give an object a unique label.",
+        _schema({"ref": {"type": "string"}, "label": {"type": "string"}}, ["ref", "label"]),
+    ),
+    ("fig_clone", "Return a copy of the current figure as JSON.", _schema({})),
+    ("fig_undo", "Undo the last change.", _schema({})),
+    ("fig_redo", "Redo the last undone change.", _schema({})),
+]
+
+META_TOOLS = [
+    (
+        "batch",
+        "Run several tool calls in one round-trip.",
+        _schema(
+            {
+                "calls": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "tool": {"type": "string"},
+                            "args": {"type": "object"},
+                        },
+                        "required": ["tool"],
+                    },
+                }
+            },
+            ["calls"],
+        ),
+    ),
+    ("catalog", "List every tool with its signature.", _schema({})),
+    (
+        "check_relation",
+        "Evaluate a relation expression against the current figure.",
+        _schema(
+            {
+                "expr": {"type": "string"},
+                "tolerance": {"type": "number"},
+                "exact": {"type": "boolean"},
+            },
+            ["expr"],
+        ),
+    ),
+    (
+        "drag_test",
+        "Sample every parameter jointly and report whether a relation survives.",
+        _schema(
+            {
+                "expr": {"type": "string"},
+                "n": {"type": "integer"},
+                "seed": {"type": "integer"},
+                "tol": {"type": "number"},
+                "ranges": {"type": "object"},
+                "exact": {"type": "boolean"},
+            },
+            ["expr"],
+        ),
+    ),
+    (
+        "snapshot",
+        "Render the figure to a PNG plus a text summary.",
+        _schema(
+            {
+                "labels": {"type": "boolean"},
+                "measurements": {"type": "array", "items": {"type": "string"}},
+                "size": {"type": "array", "items": {"type": "integer"}},
+                "include_svg": {"type": "boolean"},
+            }
+        ),
+    ),
+]
+
+
+def _snake(name: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+def _obj_payload(obj: Obj) -> dict:
+    return {
+        "id": obj.id,
+        "kind": obj.kind,
+        "label": obj.label,
+        "params": dict(obj.params),
+        "state": dict(obj.state),
+    }
+
+
+class GeometerServer:
+    """One figure per session, with tools generated from the registry."""
+
+    def __init__(self, compact: bool = False, figure: Figure | None = None):
+        self.figure = figure if figure is not None else Figure()
+        self.compact = compact
+
+    # ---- tool discovery -------------------------------------------------
+
+    def list_tools(self) -> list[dict]:
+        tools = []
+        for name, spec in sorted(REGISTRY.items()):
+            if name in META_NAMES:
+                continue
+            if self.compact and spec.family not in COMPACT_FAMILIES:
+                continue
+            properties = {
+                parameter: dict(PARAM_TYPES.get(kind, {"type": "string"}))
+                for parameter, kind in spec.params
+            }
+            required = [p for p, _ in spec.params if p not in spec.defaults]
+            tools.append(
+                {
+                    "name": name,
+                    "description": spec.doc or name,
+                    "inputSchema": _schema(properties, required),
+                }
+            )
+        # The fig session tools are part of the compact core too.
+        for name, description, schema in SESSION_TOOLS:
+            tools.append(
+                {"name": name, "description": description, "inputSchema": schema}
+            )
+        for name, description, schema in META_TOOLS:
+            tools.append(
+                {"name": name, "description": description, "inputSchema": schema}
+            )
+        return sorted(tools, key=lambda tool: tool["name"])
+
+    # ---- dispatch -------------------------------------------------------
+
+    def call_tool(self, name: str, arguments: dict | None = None):
+        args = dict(arguments or {})
+        if name == "batch":
+            return self._batch(args)
+        if name == "catalog":
+            return self._catalog()
+        if name == "check_relation":
+            return self._check_relation(args)
+        if name == "drag_test":
+            return self._drag_test(args)
+        if name == "snapshot":
+            return self._snapshot(args)
+        handler = getattr(self, f"_tool_{name}", None)
+        if handler is not None:
+            return handler(args)
+        if name not in REGISTRY:
+            raise UnknownOpError(name)
+        return self._serialize(self.figure.call(name, args))
+
+    def _serialize(self, result):
+        if isinstance(result, Obj):
+            return _obj_payload(result)
+        if isinstance(result, Figure):
+            return result.to_json()
+        return result
+
+    # ---- session tools --------------------------------------------------
+
+    def _tool_fig_new(self, args):
+        self.figure = Figure()
+        return {"created": "figure"}
+
+    def _tool_fig_load(self, args):
+        from .. import serialize
+
+        self.figure = serialize.load(args["path"])
+        return {"loaded": args["path"], "objects": len(self.figure.objs)}
+
+    def _tool_fig_save(self, args):
+        from .. import serialize
+
+        serialize.save(self.figure, args["path"])
+        return {"saved": args["path"], "objects": len(self.figure.objs)}
+
+    def _tool_fig_export_json(self, args):
+        return self.figure.to_json()
+
+    def _tool_fig_list(self, args):
+        return {"objects": self.figure.list_objects()}
+
+    def _tool_fig_delete(self, args):
+        self.figure.delete(args["ref"])
+        return {"deleted": args["ref"]}
+
+    def _tool_fig_clear(self, args):
+        self.figure.clear()
+        return {"cleared": True}
+
+    def _tool_fig_label(self, args):
+        self.figure.set_label(args["ref"], args["label"])
+        return {"labeled": args["ref"], "label": args["label"]}
+
+    def _tool_fig_clone(self, args):
+        return self.figure.clone().to_json()
+
+    def _tool_fig_undo(self, args):
+        self.figure.undo()
+        return {"undone": True}
+
+    def _tool_fig_redo(self, args):
+        self.figure.redo()
+        return {"redone": True}
+
+    # ---- meta tools -----------------------------------------------------
+
+    def _batch(self, args):
+        calls = args.get("calls")
+        if not isinstance(calls, list):
+            raise TypeError("batch needs a 'calls' list")
+        results = []
+        for item in calls:
+            try:
+                value = self.call_tool(item["tool"], item.get("args") or {})
+                if isinstance(value, dict) and "_image" in value:
+                    value = {k: v for k, v in value.items() if k != "_image"}
+                results.append({"ok": True, "result": value})
+            except Exception as exc:  # noqa: BLE001 - reported per call
+                results.append(
+                    {"ok": False, "error": {"type": type(exc).__name__, "message": str(exc)}}
+                )
+        return results
+
+    def _catalog(self) -> dict:
+        lines = ["| tool | family | signature | description |", "|---|---|---|---|"]
+        for tool in self.list_tools():
+            name = tool["name"]
+            spec = REGISTRY.get(name)
+            family = spec.family if spec is not None else "meta"
+            properties = tool["inputSchema"]["properties"]
+            signature = ", ".join(properties) if properties else ""
+            description = tool["description"].replace("|", "\\|").replace("\n", " ")
+            lines.append(f"| {name} | {family} | {signature} | {description} |")
+        return {"markdown": "\n".join(lines), "tools": len(self.list_tools())}
+
+    def _check_relation(self, args) -> dict:
+        from ..rel.evaluate import check_relation
+
+        report = check_relation(
+            self.figure, args["expr"], float(args.get("tolerance", 1e-9))
+        )
+        if args.get("exact"):
+            from ..exact import exact_check
+
+            report["exact"] = exact_check(self.figure, args["expr"])
+        return report
+
+    def _drag_test(self, args) -> dict:
+        from ..drag import drag_test
+
+        report = drag_test(
+            self.figure,
+            args["expr"],
+            n=int(args.get("n", 200)),
+            seed=int(args.get("seed", 0)),
+            tol=float(args.get("tol", 1e-6)),
+            ranges=args.get("ranges"),
+            exact=bool(args.get("exact", False)),
+        )
+        payload = {
+            "expression": report.expression,
+            "total": report.total,
+            "valid": report.valid,
+            "invalid": report.invalid,
+            "holds": report.holds,
+            "fails": report.fails,
+            "max_residual": report.max_residual,
+            "min_margin": report.min_margin,
+            "worst": report.worst,
+            "seed": report.seed,
+            "valid_fraction": report.valid_fraction,
+            "inconclusive": report.inconclusive,
+            "tolerance": report.tolerance,
+            "_image": report.png,
+        }
+        return payload
+
+    def _snapshot(self, args) -> dict:
+        from ..render import render_snapshot
+
+        size = tuple(args.get("size") or (800, 600))
+        png, svg, summary = render_snapshot(
+            self.figure,
+            labels=bool(args.get("labels", True)),
+            measurements=args.get("measurements"),
+            size=size,
+        )
+        payload = {"summary": summary, "_image": png}
+        if args.get("include_svg"):
+            payload["svg"] = svg
+        return payload
+
+    # ---- JSON-RPC -------------------------------------------------------
+
+    def handle(self, message: dict) -> dict | None:
+        if not isinstance(message, dict):
+            return self._error(None, -32600, "invalid request", "invalid_request")
+        request_id = message.get("id")
+        method = message.get("method")
+
+        if request_id is None:
+            # notifications never get a response
+            return None
+
+        if method == "initialize":
+            return self._ok(
+                request_id,
+                {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                },
+            )
+        if method == "ping":
+            return self._ok(request_id, {})
+        if method == "tools/list":
+            return self._ok(request_id, {"tools": self.list_tools()})
+        if method == "tools/call":
+            params = message.get("params") or {}
+            name = params.get("name")
+            try:
+                payload = self.call_tool(name, params.get("arguments") or {})
+            except GeometerError as exc:
+                return self._error(request_id, -32000, str(exc), _snake(type(exc).__name__))
+            except (KeyError, TypeError, ValueError) as exc:
+                return self._error(request_id, -32602, str(exc), "invalid_params")
+            return self._ok(request_id, self._tool_result(payload))
+        return self._error(request_id, -32601, f"unknown method {method!r}", "unknown_method")
+
+    @staticmethod
+    def _ok(request_id, result):
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+    @staticmethod
+    def _error(request_id, code, message, data_code=None):
+        error = {"code": code, "message": message}
+        if data_code:
+            error["data"] = {"code": data_code}
+        return {"jsonrpc": "2.0", "id": request_id, "error": error}
+
+    @staticmethod
+    def _tool_result(payload) -> dict:
+        image = None
+        if isinstance(payload, dict) and "_image" in payload:
+            image = payload.get("_image")
+            payload = {key: value for key, value in payload.items() if key != "_image"}
+        content = [
+            {
+                "type": "text",
+                "text": json.dumps(payload, indent=2, sort_keys=True, default=str),
+            }
+        ]
+        if image:
+            content.append(
+                {
+                    "type": "image",
+                    "mimeType": "image/png",
+                    "data": base64.b64encode(image).decode("ascii"),
+                }
+            )
+        return {"content": content, "isError": False}
+
+
+def run_stdio(server: GeometerServer, instream=None, outstream=None) -> None:
+    """Serve newline-delimited JSON-RPC until the input closes."""
+    instream = instream or sys.stdin.buffer
+    outstream = outstream or sys.stdout.buffer
+    for line in instream:
+        if not line.strip():
+            continue
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError as exc:
+            response = GeometerServer._error(None, -32700, f"parse error: {exc}", "parse_error")
+        else:
+            response = server.handle(message)
+        if response is not None:
+            outstream.write((json.dumps(response) + "\n").encode("utf-8"))
+            outstream.flush()
+
+
+def main() -> None:
+    import os
+
+    compact = os.environ.get("GEOMETER_COMPACT") == "1"
+    run_stdio(GeometerServer(compact=compact))

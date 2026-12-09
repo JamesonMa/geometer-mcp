@@ -1,102 +1,189 @@
-# Geometer MCP
+# Geometer
 
-A headless dynamic-geometry scratchpad for language models: a stateful
-construction graph you can build up, measure, drag, and look at. The model can
-test a conjecture the way a person uses The Geometer's Sketchpad — construct the
-figure, drag a free point, and see which relations survive — without a browser,
-GeoGebra, or a human in the loop.
+**A geometry tool for ChatGPT.** It lets ChatGPT build a real figure, measure
+it, drag its points, and show the picture — instead of guessing at a theorem.
 
-- **One registry, many tools.** ~150 operations across points, intersections,
-  lines, circles, polygons, conics, loci, transforms, measurements, predicates,
-  classical constructions and macros. Every MCP tool, JSON schema and catalog
-  row is generated from the same `OpSpec` registry.
-- **Drag-testing with honest evidence.** Sample every parameter jointly, drop
-  configurations the construction cannot complete, and report holds, fails,
-  margins, the worst sample and a PNG of it. The result never says "proved".
-- **Pictures.** `snapshot` returns a PNG (for the model) plus an SVG (for a
-  person) and a compact text summary.
-- **Exact mode.** `check_relation(exact=True)` re-evaluates a relation exactly
-  at the current configuration with sympy when the coordinates are small
-  rationals or simple quadratic surds.
+![A regular pentagon with a point P on arc BC](docs/images/pentagon.png)
 
-## Install
+ChatGPT normally reasons about geometry in words. This project gives it a
+construction graph: points, lines, circles, polygons, conics, measurements and
+a drag-test. A conjecture comes back as evidence — “holds on 221/221 valid
+samples” — or as a counterexample with a picture. It never claims a proof.
+
+---
+
+# For the teacher
+
+You do **not** need to install Python, run commands, or understand the code.
+You need:
+
+- ChatGPT **Pro** (the paid plan you already have), and
+- a chat that can run code: **Codex / Work mode** in the ChatGPT desktop app.
+  A plain web chat can read the project but cannot run it.
+
+### Four steps
+
+1. Open the GitHub link you were sent.
+2. Start a **new Codex / Work chat** in the ChatGPT desktop app.
+3. Copy the message below into the chat. Replace the link with the GitHub link.
+4. Add your geometry question at the end and send it.
+
+```text
+I am a geometry teacher, not a programmer. Please read the README of this
+project and set it up for me in your environment:
+
+<PASTE THE GITHUB LINK HERE>
+
+Use the Python API described in the "For your ChatGPT" section. Do not just
+show me code: construct the figure, measure it, and show me the picture. For
+any conjecture, use drag_test and tell me how many valid samples held, and show
+the counterexample if one exists. Never say "proved" — say "holds on N/N valid
+samples".
+
+Then help me with this problem:
+
+<DESCRIBE YOUR GEOMETRY PROBLEM HERE>
+```
+
+### Things to try first
+
+- “Construct a regular pentagon ABCDE and a point P on arc BC. Is
+  PA + PD = PB + PC + PE? Drag P and show me the evidence.”
+- “Build the 10–14–12 triangle with the angle bisector and the perpendicular
+  construction. Is ES = 5/3? Are triangles MSE and MAB similar?”
+- “Test this theorem from my textbook by dragging. Show me the figure and the
+  counterexample if it fails.”
+
+### What you will see
+
+- The constructed figure, drawn as a picture.
+- The measurements you asked for.
+- A drag-test table: total samples, valid, invalid, holds, fails, and the worst
+  sample.
+- A PNG of the counterexample when one exists.
+
+If a construction is impossible, the assistant should tell you exactly which
+step failed — not invent a nearby result. If it ever says “proved”, ask it to
+show the drag-test counts instead.
+
+### If it does not work
+
+- If ChatGPT cannot reach GitHub, upload the project as a ZIP to the chat and
+  ask it to work from the extracted folder.
+- If setup fails, ask it to run `python -m pytest -q` and show you the error.
+- If the chat cannot run code at all, switch to a **Codex / Work** chat or the
+  ChatGPT desktop app.
+
+---
+
+# For your ChatGPT
+
+You are the assistant setting this up for a geometry teacher. Read this whole
+section before acting. Your job is to **run the library and show geometry**, not
+to print code and stop.
+
+## Setup
 
 ```bash
-pip install -e .
+git clone <THE GITHUB LINK THE TEACHER GAVE YOU>
+cd geometer-mcp
+python -m pip install -e .
+python -m pytest -q          # 556 tests; all must pass
 ```
 
-Python 3.11–3.13. Dependencies: `numpy`, `matplotlib`, `sympy`.
-
-## Register with Claude Code
+If installation is not possible, run from the source tree:
 
 ```bash
-claude mcp add geometer-mcp -- python -m geometer_mcp
+PYTHONPATH=src python your_script.py
+# Windows PowerShell: $env:PYTHONPATH="src"
 ```
 
-The server speaks newline-delimited JSON-RPC 2.0 over stdio. Set
-`GEOMETER_COMPACT=1` to expose only the core families (`fig`, `pt`, `ix`, `ln`,
-`ci`, `ms`, `pr`) plus the meta tools, for small-context clients.
+Python 3.11–3.13. Dependencies: `numpy`, `matplotlib`, `sympy`. Rendering uses
+the matplotlib Agg backend and needs no display.
 
-## Tool surface
+If your environment supports MCP stdio servers, an alternative is
+`python -m geometer_mcp`, then call the `catalog` tool. Otherwise use the Python
+API below; it exposes the same engine.
 
-The discovery entry point is the `catalog` tool. It lists every tool with its
-signature and description. A generated snapshot lives in
-[`docs/catalog.md`](docs/catalog.md).
+## The API in one screen
 
-The meta tools are:
+```python
+from geometer_mcp.core import Figure
 
-| tool | purpose |
-|---|---|
-| `catalog` | list every tool with its signature |
-| `batch` | run several tool calls in one round-trip |
-| `check_relation` | evaluate a relation expression (optionally exactly) |
-| `drag_test` | sample every parameter jointly and report survival |
-| `snapshot` | PNG + SVG + text summary of the current figure |
+f = Figure()
+a = f.call("pt_free", {"x": 0.0, "y": 0.0})
+b = f.call("pt_free", {"x": 3.0, "y": 4.0})
+f.set_label(a.id, "A")
+f.set_label(b.id, "B")
 
-Relations are strings in a small safe expression language. A distance is
-written `dist(P, A)`, never `PA`. Supported measurement functions are `dist`,
-`ang`, `ratio`, `area`, `x`, `y`; supported predicates are `collinear`,
-`concyclic`, `parallel`, `perp`, `equal_dist`, `midpoint`, `on`, `similar`,
-`congruent`.
-
-## Two worked examples
-
-### The pentagon theorem
-
-`P` is a point on arc `BC` of a regular pentagon `ABCDE`. Then
-
-```
-dist(P, A) + dist(P, D) == dist(P, B) + dist(P, C) + dist(P, E)
+print(f.call("ms_distance", {"a": "A", "b": "B"}).state)
+# {'value': 5.0, 'kind': 'number'}
 ```
 
-The arc restriction is essential: the relation is false elsewhere on the
-circle.
+- `Figure.call(op, args)` runs one operation and returns the created object:
+  `.id`, `.kind`, `.label`, `.state`.
+- References are ids (`p0`, `l1`) or labels (`A`, `P`). Labels must be unique.
+- Operations are grouped by family: `pt_` points, `ln_` lines and segments,
+  `ci_` circles and arcs, `pg_` polygons, `cn_` conics, `lo_` loci, `tf_`
+  transforms, `ms_` measurements, `pr_` predicates, `cl_` classical
+  constructions, `mc_` macros. The full list is in `docs/catalog.md`, or call
+  the `catalog` tool.
+- Relations are strings in a small safe language. A distance is `dist(P, A)`,
+  never `PA`.
+
+```python
+from geometer_mcp.rel import check_relation
+check_relation(f, "dist(A, B) == 5")
+# {'expression': ..., 'holds': True, 'residual': 0.0,
+#  'margin': -0.0, 'tolerance': 1e-09}
+```
+
+## Drag-testing a conjecture
 
 ```python
 from geometer_mcp.drag import drag_test
 from geometer_mcp.fixtures import build_pentagon
 
-figure = build_pentagon()
+figure = build_pentagon()          # regular pentagon; P is restricted to arc BC
 report = drag_test(
     figure,
     "dist(P, A) + dist(P, D) == dist(P, B) + dist(P, C) + dist(P, E)",
     n=200,
     seed=0,
 )
-print(report.valid, report.holds, report.fails)   # every valid sample holds
-print(report.invalid)                            # 0
-print(len(report.png))                           # a PNG of the worst sample
+
+print(report.total, report.valid, report.invalid, report.holds, report.fails)
+# 221 221 0 221 0
 ```
 
-Dragging `P` over the whole circle instead gives `fails > 0` and a
-counterexample in `report.worst`.
+Dragging `P` over the whole circle instead:
 
-### The rigid 10–14–12 triangle
+```python
+figure = build_pentagon()
+figure.call("fig_range", {"ref": figure.resolve("P"), "lo": 0.0, "hi": 360.0})
+report = drag_test(
+    figure,
+    "dist(P, A) + dist(P, D) == dist(P, B) + dist(P, C) + dist(P, E)",
+    n=200,
+    seed=0,
+)
+# total 221, valid 221, invalid 0, holds 54, fails 167, max_residual ≈ 4.27
+```
 
-With `B=(0,0)`, `C=(12,0)`, `A=(2,4√6)`, `E` the internal-bisector foot, `M` the
-midpoint of `BC`, `D` the foot from `B` to `AE`, and `S = BD ∩ AM`, the
-configuration is rigid, so it is a `check_relation`/exact example rather than a
-drag test.
+![The worst valid sample when P leaves arc BC](docs/images/pentagon-counterexample.png)
+
+`report.worst` is the valid sample with the largest residual, and `report.png`
+is a PNG of it. Save it and show the teacher:
+
+```python
+from pathlib import Path
+Path("counterexample.png").write_bytes(report.png)
+```
+
+Other report fields: `max_residual`, `min_margin`, `seed`, `valid_fraction`,
+`inconclusive`, `tolerance`.
+
+## Exact checks
 
 ```python
 from geometer_mcp.exact import exact_check
@@ -105,62 +192,70 @@ from geometer_mcp.fixtures import build_triangle_10_14_12
 figure = build_triangle_10_14_12()
 print(exact_check(figure, "dist(E, S) == 5/3"))
 # {'holds': True, 'status': 'verified', 'detail': ...}
-
 print(exact_check(figure, "similar(M, S, E, M, A, B)"))
 # {'holds': True, 'status': 'verified', 'detail': ...}
 ```
 
-Both fixture builders are also exported as
-[`examples/fig_pentagon.json`](examples/fig_pentagon.json) and
-[`examples/fig_triangle.json`](examples/fig_triangle.json).
+Status is `verified`, `unavailable` (coordinates are not representable, or
+sympy cannot decide) or `failed`. `holds` may be `None` for `unavailable`.
 
-## The honesty contract
-
-A drag-test never claims a proof. It reports:
-
-- `total`, `valid`, `invalid`, `holds`, `fails`;
-- `max_residual`, `min_margin`, and the worst valid sample;
-
-and it labels the result `inconclusive` when the valid fraction is below 50%.
-Invalid samples — failed constructions such as a line missing a circle — are
-reported separately and never counted as failures. Wording is either "holds on
-N/N valid samples within tolerance" or the counterexample.
-
-Exact mode is one-shot at the current configuration. If the coordinates are not
-representable as small rationals or simple quadratic surds, the status is
-`unavailable`, never a guess.
-
-## Python API
+## Pictures
 
 ```python
-from geometer_mcp.core import Figure
+from geometer_mcp.render import render_snapshot
 
-f = Figure()
-a = f.call("pt_free", {"x": 0.0, "y": 0.0})
-b = f.call("pt_free", {"x": 3.0, "y": 4.0})
-print(f.call("ms_distance", {"a": a, "b": b}).state)
-# {'value': 5.0, 'kind': 'number'}
+png, svg, summary = render_snapshot(
+    figure,
+    labels=True,
+    measurements=["dist(E, S)"],
+    size=(900, 600),
+)
+# png: bytes — save as .png and show it
+# svg: text — save as .svg for a vector copy
+# summary: markdown list of every object and its coordinates
 ```
 
-Figures save to schema-v1 JSON and replay with stable ids:
+![The 10-14-12 triangle](docs/images/triangle-10-14-12.png)
 
-```python
-from geometer_mcp.serialize import save, load
-save(f, "figure.json")
-g = load("figure.json")
-```
+## Rules you must follow
 
-## Development
+1. **Construct, measure, show.** Do not answer a geometry question with a
+   formula alone when the figure can be built. Build it, measure it, show it.
+2. **Never say “proved.”** For a conjecture, use `drag_test` and report total /
+   valid / invalid / holds / fails, the seed, and the worst sample. Say
+   “holds on N/N valid samples within tolerance” or show the counterexample.
+3. **Invalid is not a failure.** A construction that cannot be completed is
+   excluded from the denominator. If the valid fraction is below 50%, say the
+   result is **inconclusive**.
+4. **Exact mode is not a proof over free parameters.** It checks the current
+   configuration only. Report `unavailable` honestly.
+5. **Do not silently change the figure.** State any assumption you added and
+   keep labels stable so the teacher can follow.
+6. **Report structured errors.** If an operation raises `DegenerateError`,
+   `NoIntersectionError`, `UnknownObjectError`, etc., say which step failed and
+   why. Do not substitute a nearby result.
+7. **Branch indices are ordered by (x, y), not followed continuously.** If two
+   intersections cross under a drag, their branch numbers can swap. This is
+   documented, not a bug.
+8. **Conics and loci are sampled.** Their intersections are numerically refined.
+   Use `exact_check` only where the coordinates are exact.
 
-```bash
-pip install -e ".[dev]"
-ruff check src tests
-pytest
-```
+## What it cannot do
 
-CI runs the same commands on Ubuntu and Windows for Python 3.11–3.13. The
-renderer uses the matplotlib Agg backend and never needs a display.
+- No automated theorem prover and no symbolic proof over free parameters.
+- No 3D.
+- Conics and loci are sampled polylines; intersections are numerical.
+- The relation language has no bound variables; graph and parametric curves
+  take polynomial coefficient arrays.
+
+## Safety
+
+- The library makes no network calls and collects no telemetry.
+- `fig_load` and `fig_save` read and write a path you give them on the machine
+  running the code. Use them only when the teacher asks for a saved figure, and
+  only with paths he chooses.
+- Relation strings never reach `eval` or `exec`.
 
 ## License
 
-MIT.
+MIT. See [LICENSE](LICENSE).

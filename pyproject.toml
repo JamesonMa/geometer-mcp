@@ -6,8 +6,30 @@ build-backend = "setuptools.build_meta"
 name = "geometer-mcp"
 version = "0.1.0"
 description = "Headless dynamic-geometry scratchpad MCP server"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Geometer MCP contributors" }]
 requires-python = ">=3.11"
 dependencies = ["numpy", "matplotlib", "sympy"]
+keywords = [
+    "geometry",
+    "dynamic geometry",
+    "mathematics",
+    "mcp",
+    "model context protocol",
+    "drag test",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]

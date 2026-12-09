@@ -1,0 +1,41 @@
+name: Windows plugin
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Build the plugin
+        run: python packaging/build_plugin.py
+      - name: Test the package and the bundled server
+        run: python -m pytest tests/test_plugin_package.py tests/test_packaged_server.py -q
+      - name: Upload the plugin zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: Geometer-Plugin-Windows
+          path: dist/Geometer-Plugin-Windows.zip
+          if-no-files-found: error
+      - name: Create the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/Geometer-Plugin-Windows.zip \
+            --title "Geometer ${GITHUB_REF_NAME}" \
+            --notes "Windows desktop plugin bundle for the ChatGPT desktop app. Download the ZIP, unzip it, and run Install Geometer.bat."

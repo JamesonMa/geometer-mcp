@@ -1,7 +1,12 @@
 # Geometer
 
+[![CI](https://github.com/JamesonMa/geometer-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/JamesonMa/geometer-mcp/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/JamesonMa/geometer-mcp)](https://github.com/JamesonMa/geometer-mcp/releases/latest)
+
 **A geometry tool for ChatGPT.** It lets ChatGPT build a real figure, measure
 it, drag its points, and show the picture — instead of guessing at a theorem.
+
+Repository: **https://github.com/JamesonMa/geometer-mcp**
 
 ![A regular pentagon with a point P on arc BC](docs/images/pentagon.png)
 
@@ -15,24 +20,55 @@ samples” — or as a counterexample with a picture. It never claims a proof.
 # For the teacher
 
 You do **not** need to install Python, run commands, or understand the code.
-You need:
 
-- ChatGPT **Pro** (the paid plan you already have), and
-- a chat that can run code: **Codex / Work mode** in the ChatGPT desktop app.
-  A plain web chat can read the project but cannot run it.
+## If you were sent the Geometer plugin (recommended)
 
-### Four steps
+Download the latest ZIP:
+**https://github.com/JamesonMa/geometer-mcp/releases/latest**
+(asset `Geometer-Plugin-Windows.zip`).
 
-1. Open the GitHub link you were sent.
+1. Close the ChatGPT desktop app completely.
+2. Unzip the folder and double-click **Install Geometer.bat**.
+   If Windows shows a warning, click “More info”, then “Run anyway”.
+3. When the black window says “Geometer is installed”, press a key to close it.
+4. Open the ChatGPT desktop app again.
+5. Open **Plugins Directory**, choose **Personal Plugins**, and install
+   **Geometer**.
+6. Start a new chat and type `@Geometer`, then describe your geometry problem.
+
+Everything is inside the folder; there is no Python to install.
+
+### Updating
+
+Double-click **Update Geometer.bat** (close ChatGPT first). It checks GitHub for
+a newer release, downloads it, and installs it. You can also ask ChatGPT:
+“Check if Geometer has an update.”
+
+To remove it later, double-click **Uninstall Geometer.bat** and restart the app.
+
+### First thing to try
+
+```text
+@Geometer Construct a regular pentagon ABCDE and a point P on arc BC.
+Is PA + PD = PB + PC + PE? Drag P and show me the evidence.
+```
+
+## If you only have the GitHub link (Codex / Work mode)
+
+You need ChatGPT **Pro** and a chat that can run code: **Codex / Work mode** in
+the ChatGPT desktop app. A plain web chat can read the project but cannot run
+it.
+
+1. Open **https://github.com/JamesonMa/geometer-mcp**.
 2. Start a **new Codex / Work chat** in the ChatGPT desktop app.
-3. Copy the message below into the chat. Replace the link with the GitHub link.
+3. Copy the message below into the chat.
 4. Add your geometry question at the end and send it.
 
 ```text
 I am a geometry teacher, not a programmer. Please read the README of this
 project and set it up for me in your environment:
 
-<PASTE THE GITHUB LINK HERE>
+https://github.com/JamesonMa/geometer-mcp
 
 Use the Python API described in the "For your ChatGPT" section. Do not just
 show me code: construct the figure, measure it, and show me the picture. For
@@ -82,13 +118,18 @@ You are the assistant setting this up for a geometry teacher. Read this whole
 section before acting. Your job is to **run the library and show geometry**, not
 to print code and stop.
 
+If the Geometer plugin is already installed, the MCP tools and the bundled
+skills are available: read `get-started`, then `drag-test`, `construct` and
+`show-figure`. Use the tools directly. The rest of this section is the same
+engine through the Python API, for the GitHub/Codex path.
+
 ## Setup
 
 ```bash
-git clone <THE GITHUB LINK THE TEACHER GAVE YOU>
+git clone https://github.com/JamesonMa/geometer-mcp
 cd geometer-mcp
 python -m pip install -e .
-python -m pytest -q          # 556 tests; all must pass
+python -m pytest -q          # 570 tests; all must pass
 ```
 
 If installation is not possible, run from the source tree:
@@ -128,6 +169,8 @@ print(f.call("ms_distance", {"a": "A", "b": "B"}).state)
   transforms, `ms_` measurements, `pr_` predicates, `cl_` classical
   constructions, `mc_` macros. The full list is in `docs/catalog.md`, or call
   the `catalog` tool.
+- Meta tools: `catalog`, `batch`, `check_relation`, `drag_test`, `snapshot`,
+  `check_for_updates`.
 - Relations are strings in a small safe language. A distance is `dist(P, A)`,
   never `PA`.
 
@@ -239,6 +282,10 @@ png, svg, summary = render_snapshot(
    documented, not a bug.
 8. **Conics and loci are sampled.** Their intersections are numerically refined.
    Use `exact_check` only where the coordinates are exact.
+9. **Updates.** If the teacher asks whether Geometer is up to date, call
+   `check_for_updates`. If `update_available` is true, tell him to close
+   ChatGPT, double-click **Update Geometer.bat**, then reopen ChatGPT. Never
+   update the files while the app is running.
 
 ## What it cannot do
 
@@ -250,7 +297,9 @@ png, svg, summary = render_snapshot(
 
 ## Safety
 
-- The library makes no network calls and collects no telemetry.
+- The core geometry library makes no network calls and collects no telemetry.
+  The optional `check_for_updates` tool and **Update Geometer.bat** contact
+  GitHub Releases only when explicitly used.
 - `fig_load` and `fig_save` read and write a path you give them on the machine
   running the code. Use them only when the teacher asks for a saved figure, and
   only with paths he chooses.

@@ -18,9 +18,22 @@ def test_initialize_handshake_in_process():
     assert response["jsonrpc"] == "2.0"
     assert response["id"] == 1
     result = response["result"]
-    assert result["protocolVersion"] == "2024-11-05"
+    assert result["protocolVersion"] == "2025-11-25"
     assert result["serverInfo"]["name"] == "geometer-mcp"
     assert "tools" in result["capabilities"]
+
+
+def test_initialize_echoes_a_supported_requested_version():
+    server = GeometerServer()
+    response = server.handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18"},
+        }
+    )
+    assert response["result"]["protocolVersion"] == "2025-06-18"
 
 
 def test_notifications_get_no_response():
@@ -81,7 +94,7 @@ def test_initialize_handshake_over_stdio():
         [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}]
     )
     assert len(responses) == 1, err
-    assert responses[0]["result"]["protocolVersion"] == "2024-11-05"
+    assert responses[0]["result"]["protocolVersion"] == "2025-11-25"
 
 
 def test_two_requests_are_newline_delimited():

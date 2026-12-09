@@ -1,0 +1,28 @@
+{
+  "name": "geometer",
+  "version": "0.1.0",
+  "description": "A dynamic-geometry scratchpad: construct figures, measure them, drag-test conjectures, and see the picture.",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json",
+  "interface": {
+    "displayName": "Geometer",
+    "shortDescription": "Construct, drag-test, and see geometry.",
+    "developerName": "Geometer MCP contributors",
+    "category": "Education & Research",
+    "capabilities": [
+      "Construct figures",
+      "Measure geometry",
+      "Drag-test conjectures",
+      "Render snapshots",
+      "Exact checks"
+    ],
+    "defaultPrompt": [
+      "Construct a regular pentagon and drag-test the pentagon theorem.",
+      "Build the 10-14-12 triangle and check ES = 5/3 exactly.",
+      "Test whether the three medians of a triangle are concurrent, with evidence."
+    ],
+    "brandColor": "#1f6feb",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "geometer": {
+      "type": "stdio",
+      "command": "${PLUGIN_ROOT}/server/geometer-mcp.exe",
+      "args": [],
+      "cwd": "${PLUGIN_ROOT}",
+      "env": {
+        "GEOMETER_COMPACT": "0"
+      }
+    }
+  }
+}

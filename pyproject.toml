@@ -32,7 +32,12 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "pyinstaller>=6"]
+
+[project.urls]
+Homepage = "https://github.com/JamesonMa/geometer-mcp"
+Repository = "https://github.com/JamesonMa/geometer-mcp"
+Issues = "https://github.com/JamesonMa/geometer-mcp/issues"
 
 [project.scripts]
 geometer-mcp = "geometer_mcp.mcp.server:main"

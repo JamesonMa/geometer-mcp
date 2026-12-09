@@ -16,11 +16,24 @@ from ..core import Figure, Obj
 from ..errors import GeometerError, UnknownOpError
 from ..registry import REGISTRY
 
-PROTOCOL_VERSION = "2024-11-05"
+SUPPORTED_PROTOCOL_VERSIONS = (
+    "2024-11-05",
+    "2025-03-26",
+    "2025-06-18",
+    "2025-11-25",
+)
+PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[-1]
 SERVER_NAME = "geometer-mcp"
 SERVER_VERSION = "0.1.0"
 
-META_NAMES = {"batch", "catalog", "check_relation", "drag_test", "snapshot"}
+META_NAMES = {
+    "batch",
+    "catalog",
+    "check_for_updates",
+    "check_relation",
+    "drag_test",
+    "snapshot",
+}
 COMPACT_FAMILIES = {"fig", "pt", "ix", "ln", "ci", "ms", "pr"}
 
 PARAM_TYPES = {
@@ -134,6 +147,11 @@ META_TOOLS = [
             }
         ),
     ),
+    (
+        "check_for_updates",
+        "Check GitHub Releases for a newer version of the Geometer plugin.",
+        _schema({}),
+    ),
 ]
 
 
@@ -207,6 +225,8 @@ class GeometerServer:
             return self._drag_test(args)
         if name == "snapshot":
             return self._snapshot(args)
+        if name == "check_for_updates":
+            return self._check_for_updates()
         handler = getattr(self, f"_tool_{name}", None)
         if handler is not None:
             return handler(args)
@@ -341,6 +361,11 @@ class GeometerServer:
         }
         return payload
 
+    def _check_for_updates(self) -> dict:
+        from ..updates import check_for_updates
+
+        return check_for_updates()
+
     def _snapshot(self, args) -> dict:
         from ..render import render_snapshot
 
@@ -369,10 +394,17 @@ class GeometerServer:
             return None
 
         if method == "initialize":
+            params = message.get("params") or {}
+            requested = params.get("protocolVersion")
+            version = (
+                requested
+                if requested in SUPPORTED_PROTOCOL_VERSIONS
+                else PROTOCOL_VERSION
+            )
             return self._ok(
                 request_id,
                 {
-                    "protocolVersion": PROTOCOL_VERSION,
+                    "protocolVersion": version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
                 },

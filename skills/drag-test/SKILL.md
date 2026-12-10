@@ -1,5 +1,5 @@
 ---
-name: geometer-drag-test
+name: drag-test
 description: Test a geometry conjecture by dragging every free parameter. Use for "is this always true", "does it survive", or any theorem check. Reports sample counts and counterexamples, never proofs.
 ---
 

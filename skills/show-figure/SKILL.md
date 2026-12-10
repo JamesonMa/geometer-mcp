@@ -1,5 +1,5 @@
 ---
-name: geometer-show-figure
+name: show-figure
 description: Render a geometer figure for the teacher: labelled PNG, optional SVG, and a markdown summary of coordinates and measurements.
 ---
 

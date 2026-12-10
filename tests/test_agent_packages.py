@@ -109,3 +109,15 @@ def test_readme_documents_both_hosts():
         "mcp_config.json",
     ):
         assert needle in text
+
+
+def test_skill_names_match_their_folders():
+    for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        assert lines[0] == "---", f"{path} has no frontmatter"
+        name = next(
+            line.split(":", 1)[1].strip()
+            for line in lines[1:]
+            if line.startswith("name:")
+        )
+        assert name == path.parent.name, f"{path}: name {name!r} != folder {path.parent.name!r}"

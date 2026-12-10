@@ -1,5 +1,5 @@
 ---
-name: geometer-construct
+name: construct
 description: Recipes for building common geometry figures with the geometer tools: triangles and centres, regular polygons, intersections, tangents, arcs, conics, transforms and macros.
 ---
 

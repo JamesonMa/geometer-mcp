@@ -1,5 +1,5 @@
 ---
-name: geometer-core
+name: geometer
 description: Use the geometer MCP tools to construct and measure a figure. Covers labels, ids, the operation families, relation expressions, and the exact-check hook.
 ---
 

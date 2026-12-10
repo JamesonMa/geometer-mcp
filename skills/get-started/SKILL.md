@@ -1,5 +1,5 @@
 ---
-name: geometer-get-started
+name: get-started
 description: Start here for any geometry task in this plugin. The workflow is construct, measure, show, then drag-test a conjecture and report the evidence honestly.
 ---
 

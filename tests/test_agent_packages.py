@@ -96,3 +96,16 @@ def test_antigravity_installer_merges_without_clobbering(tmp_path):
     assert entry["command"] == r"C:\fake path\geometer-mcp.exe"
     assert entry["env"] == {"GEOMETER_COMPACT": "0"}
     assert (config.parent / "mcp_config.json.bak").exists()
+
+
+def test_readme_documents_both_hosts():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for needle in (
+        "# Claude Code",
+        "/plugin marketplace add JamesonMa/geometer-mcp",
+        "/plugin install geometer@geometer-marketplace",
+        "# Google Antigravity",
+        "install_antigravity.ps1",
+        "mcp_config.json",
+    ):
+        assert needle in text

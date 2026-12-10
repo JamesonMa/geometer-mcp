@@ -3,8 +3,9 @@
 [![CI](https://github.com/JamesonMa/geometer-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/JamesonMa/geometer-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/JamesonMa/geometer-mcp)](https://github.com/JamesonMa/geometer-mcp/releases/latest)
 
-**A geometry tool for ChatGPT.** It lets ChatGPT build a real figure, measure
-it, drag its points, and show the picture — instead of guessing at a theorem.
+**A geometry tool for ChatGPT, Claude Code and Google Antigravity.** It lets
+the assistant build a real figure, measure it, drag its points, and show the
+picture — instead of guessing at a theorem.
 
 Repository: **https://github.com/JamesonMa/geometer-mcp**
 
@@ -109,6 +110,85 @@ show the drag-test counts instead.
 - If setup fails, ask it to run `python -m pytest -q` and show you the error.
 - If the chat cannot run code at all, switch to a **Codex / Work** chat or the
   ChatGPT desktop app.
+
+---
+
+# Claude Code
+
+Geometer is a Claude Code plugin: the MCP server and all five skills install
+together.
+
+Requirements: Claude Code 2.1+, Python 3.11+, and
+[`uv`](https://docs.astral.sh/uv/) (recommended).
+
+```text
+/plugin marketplace add JamesonMa/geometer-mcp
+/plugin install geometer@geometer-marketplace
+```
+
+The first launch creates a virtual environment inside the plugin and installs
+`numpy`, `matplotlib` and `sympy`; it can take a minute. The skills
+`get-started`, `construct`, `drag-test`, `show-figure` and `geometer` are
+available right away.
+
+If you clone the repository and open it in Claude Code, the root `.mcp.json`
+already registers the same server; approve it when prompted.
+
+## Without uv
+
+Install the package into your own Python, then register the console script:
+
+```powershell
+git clone https://github.com/JamesonMa/geometer-mcp
+cd geometer-mcp
+python -m pip install -e .
+claude mcp add geometer -- geometer-mcp
+```
+
+Copy the skills if you are not using the plugin:
+
+```powershell
+Copy-Item -Recurse skills\* "$env:USERPROFILE\.claude\skills\"
+```
+
+Check the server with `claude mcp list`; validate the manifests with
+`claude plugin validate .`.
+
+---
+
+# Google Antigravity
+
+Two steps: the plugin supplies the skills, the installer registers the MCP
+server.
+
+```powershell
+agy plugin install https://github.com/JamesonMa/geometer-mcp
+powershell -ExecutionPolicy Bypass -File packaging\install_antigravity.ps1
+```
+
+The installer uses `uv tool install` when `uv` is available, otherwise a local
+virtual environment under `%LOCALAPPDATA%\Geometer`. It writes an absolute
+command path into `%USERPROFILE%\.gemini\config\mcp_config.json` (falling back
+to the older `.gemini\antigravity\mcp_config.json` when that file exists),
+backs up the previous file to `mcp_config.json.bak`, and leaves every other
+server untouched. Antigravity does not inherit the Windows `PATH`, which is why
+the path must be absolute.
+
+Confirm the server in Antigravity under **Settings → Customizations → Open MCP
+Config** (older builds: the agent panel's `...` menu → MCP Servers → Manage MCP
+Servers). If you prefer to edit that file yourself, add:
+
+```json
+{
+  "mcpServers": {
+    "geometer": {
+      "command": "C:\\path\\to\\geometer-mcp.exe",
+      "args": [],
+      "env": { "GEOMETER_COMPACT": "0" }
+    }
+  }
+}
+```
 
 ---
 

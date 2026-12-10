@@ -46,17 +46,17 @@ def test_the_codex_compatibility_manifest_points_at_skills_and_mcp():
 
 
 def test_every_skill_has_frontmatter_and_content():
-    skills = sorted((PLUGIN / "skills").glob("*/SKILL.md"))
+    skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
     assert len(skills) >= 4
     for path in skills:
         text = path.read_text(encoding="utf-8")
         assert text.startswith("---\n"), f"{path} has no frontmatter"
         assert "\nname:" in text and "\ndescription:" in text
         assert len(text) > 300
-    core = (PLUGIN / "skills" / "geometer" / "SKILL.md").read_text(encoding="utf-8")
+    core = (ROOT / "skills" / "geometer" / "SKILL.md").read_text(encoding="utf-8")
     assert "drag_test" in core
     assert "catalog" in core
-    drag = (PLUGIN / "skills" / "drag-test" / "SKILL.md").read_text(encoding="utf-8")
+    drag = (ROOT / "skills" / "drag-test" / "SKILL.md").read_text(encoding="utf-8")
     assert "Never say" in drag and "proved" in drag
 
 

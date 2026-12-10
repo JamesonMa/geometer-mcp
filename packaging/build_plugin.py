@@ -75,6 +75,7 @@ def assemble() -> None:
     DIST.mkdir(parents=True)
 
     shutil.copytree(PACK / "plugin", DIST / "plugin")
+    shutil.copytree(ROOT / "skills", DIST / "plugin" / "skills")
     shutil.copytree(BUILD / "pyinstaller" / "geometer-mcp", DIST / "plugin" / "server")
     for name in INSTALLER_FILES:
         shutil.copy2(PACK / name, DIST / name)

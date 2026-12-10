@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "geometer": {
+      "command": "uv",
+      "args": ["run", "--project", ".", "geometer-mcp"],
+      "env": { "GEOMETER_COMPACT": "0" }
+    }
+  }
+}

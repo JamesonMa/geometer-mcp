@@ -1,0 +1,14 @@
+{
+  "name": "geometer-marketplace",
+  "description": "Geometer: a dynamic-geometry scratchpad for Claude Code.",
+  "owner": { "name": "JamesonMa" },
+  "plugins": [
+    {
+      "name": "geometer",
+      "source": "./",
+      "description": "Construct, measure, drag-test and render geometry figures.",
+      "version": "0.1.0",
+      "author": { "name": "JamesonMa" }
+    }
+  ]
+}

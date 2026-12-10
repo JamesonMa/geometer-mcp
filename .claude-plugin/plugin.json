@@ -1,0 +1,17 @@
+{
+  "name": "geometer",
+  "version": "0.1.0",
+  "description": "A dynamic-geometry scratchpad: construct figures, measure them, drag-test conjectures, and see the picture.",
+  "author": { "name": "JamesonMa" },
+  "repository": "https://github.com/JamesonMa/geometer-mcp",
+  "license": "MIT",
+  "keywords": ["geometry", "dynamic geometry", "mathematics", "drag test", "construction"],
+  "icon": "./packaging/plugin/assets/icon.png",
+  "mcpServers": {
+    "geometer": {
+      "command": "uv",
+      "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "geometer-mcp"],
+      "env": { "GEOMETER_COMPACT": "0" }
+    }
+  }
+}

@@ -1,7 +1,11 @@
 """Tests for the Claude Code and Antigravity packaging adapters."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,3 +49,50 @@ def test_claude_project_mcp_starts_the_server():
     server = data["mcpServers"]["geometer"]
     assert server["command"] == "uv"
     assert server["args"] == ["run", "--project", ".", "geometer-mcp"]
+
+
+def test_antigravity_plugin_manifest():
+    data = json.loads(
+        (ROOT / ".antigravity-plugin" / "plugin.json").read_text(encoding="utf-8")
+    )
+    assert data["name"] == "geometer"
+    assert data["version"] == pyproject_version()
+    assert (ROOT / "skills").is_dir()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="installer is PowerShell")
+def test_antigravity_installer_merges_without_clobbering(tmp_path):
+    config = tmp_path / "space dir" / "mcp_config.json"
+    config.parent.mkdir()
+    config.write_text(
+        json.dumps({"mcpServers": {"other": {"command": "other.exe"}}}),
+        encoding="utf-8-sig",
+    )
+    result = subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(ROOT / "packaging" / "install_antigravity.ps1"),
+            "-RepoPath",
+            str(ROOT),
+            "-ConfigPath",
+            str(config),
+            "-CommandPath",
+            r"C:\fake path\geometer-mcp.exe",
+            "-SkipInstall",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    data = json.loads(config.read_text(encoding="utf-8-sig"))
+    assert data["mcpServers"]["other"]["command"] == "other.exe"
+    entry = data["mcpServers"]["geometer"]
+    assert entry["command"] == r"C:\fake path\geometer-mcp.exe"
+    assert entry["env"] == {"GEOMETER_COMPACT": "0"}
+    assert (config.parent / "mcp_config.json.bak").exists()

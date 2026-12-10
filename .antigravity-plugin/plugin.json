@@ -1,0 +1,7 @@
+{
+  "name": "geometer",
+  "version": "0.1.0",
+  "description": "A dynamic-geometry scratchpad: construct figures, measure them, drag-test conjectures, and see the picture.",
+  "author": { "name": "JamesonMa" },
+  "license": "MIT"
+}

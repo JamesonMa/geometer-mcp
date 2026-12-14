@@ -264,3 +264,18 @@ def test_circle_and_polygon_labels_are_drawn():
 
     assert "omega" in svg
     assert "tri" in svg
+
+
+def test_line_and_conic_labels_are_drawn():
+    f = Figure()
+    a = f.call("pt_free", {"x": -3.0, "y": 0.0})
+    b = f.call("pt_free", {"x": 3.0, "y": 0.0})
+    line = f.call("ln_two_points", {"a": a, "b": b})
+    f.set_label(line.id, "ell")
+    conic = f.call("cn_ellipse", {"center": a, "a": 4.0, "b": 2.0})
+    f.set_label(conic.id, "ellipseX")
+
+    _png, svg, _summary = render_snapshot(f, labels=True)
+
+    assert "ell" in svg
+    assert "ellipseX" in svg

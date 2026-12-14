@@ -110,6 +110,17 @@ def _line_endpoints(a, b, bounds):
     return a, (a[0] + t * dx, a[1] + t * dy)
 
 
+def _annotate_label(ax, text, x, y):
+    ax.annotate(
+        text,
+        (x, y),
+        textcoords="offset points",
+        xytext=(6, 6),
+        fontsize=9,
+        color=LABEL_COLOR,
+    )
+
+
 def _draw_object(ax, obj, bounds, labels: bool):
     st = obj.state
     kind = obj.kind
@@ -137,6 +148,10 @@ def _draw_object(ax, obj, bounds, labels: bool):
     if "lines" in st:
         for line in st["lines"]:
             _draw_line(ax, line["a"], line["b"], bounds, LINE_COLOR, LINE_WIDTH, zorder=1)
+        if labels and obj.label and st["lines"]:
+            line = st["lines"][0]
+            mid = ((line["a"][0] + line["b"][0]) / 2.0, (line["a"][1] + line["b"][1]) / 2.0)
+            _annotate_label(ax, obj.label, *mid)
         return
 
     if "branches" in st:
@@ -149,6 +164,11 @@ def _draw_object(ax, obj, bounds, labels: bool):
                     linewidth=LINE_WIDTH,
                     zorder=2,
                 )
+        branches = [branch for branch in st["branches"] if len(branch) >= 2]
+        if labels and obj.label and branches:
+            branch = branches[0]
+            mid = branch[len(branch) // 2]
+            _annotate_label(ax, obj.label, mid[0], mid[1])
         return
 
     if "points" in st:
@@ -157,6 +177,11 @@ def _draw_object(ax, obj, bounds, labels: bool):
                 [p[0]], [p[1]], marker="o", markersize=POINT_SIZE / 20,
                 color=POINT_LIST_COLOR, zorder=3,
             )
+        if labels and obj.label and st["points"]:
+            points = [tuple(p) for p in st["points"]]
+            cx = sum(p[0] for p in points) / len(points)
+            cy = sum(p[1] for p in points) / len(points)
+            _annotate_label(ax, obj.label, cx, cy)
         return
 
     if "pts" in st and kind == "locus":
@@ -169,6 +194,9 @@ def _draw_object(ax, obj, bounds, labels: bool):
                 linewidth=LINE_WIDTH,
                 zorder=2,
             )
+            if labels and obj.label:
+                mid = pts[len(pts) // 2]
+                _annotate_label(ax, obj.label, mid[0], mid[1])
         return
 
     if "pts" in st:
@@ -283,6 +311,8 @@ def _draw_object(ax, obj, bounds, labels: bool):
             )
         else:  # segment
             ax.plot([a[0], b[0]], [a[1], b[1]], color=SEGMENT_COLOR, linewidth=LINE_WIDTH, zorder=1)
+        if labels and obj.label:
+            _annotate_label(ax, obj.label, (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
         return
 
     if "value" in st and "kind" in st:

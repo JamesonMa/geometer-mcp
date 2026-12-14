@@ -509,6 +509,16 @@ def radical_axis(c1, c2):
     return {"a": foot, "b": add(foot, perp(u))}
 
 
+def radical_center(c1, c2, c3):
+    """The radical centre of three circles: the common point of equal power."""
+    first = radical_axis(c1, c2)
+    second = radical_axis(c1, c3)
+    return intersect_lines(
+        line_through(first["a"], first["b"]),
+        line_through(second["a"], second["b"]),
+    )
+
+
 def common_tangents(c1, c2):
     """The common tangents of two disjoint circles.
 

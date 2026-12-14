@@ -22,6 +22,7 @@ Build the figure first, then measure or drag. Keep labels short and unique.
   `pt_isodynamic(which=1|2)`, and the Brocard points `pt_brocard(which=1|2)`.
 - Centres of similitude of two circles: `pt_similitude_center(c1, c2)` (external
   by default) and with `internal=true` for the internal centre.
+- Radical centre of three circles: `pt_radical_center(c1, c2, c3)`.
 
 ## A regular n-gon with labelled vertices
 

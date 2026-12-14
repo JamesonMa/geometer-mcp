@@ -52,6 +52,7 @@ EXTRAS = {
     "pt_move",
     "pt_nagel",
     "pt_orthopole",
+    "pt_radical_center",
     "pt_spieker",
     "pt_similitude_center",
     "pt_symmedian",

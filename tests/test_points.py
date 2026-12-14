@@ -412,3 +412,18 @@ def test_isodynamic_points_lie_on_the_brocard_axis():
 
     with pytest.raises(ValueError):
         f.call("pt_isodynamic", {"a": A, "b": B, "c": C, "which": 3})
+
+
+def test_radical_center_has_equal_power_to_three_circles():
+    f = Figure()
+    circles = []
+    for (cx, cy), r in (((0.0, 0.0), 1.0), ((4.0, 0.0), 2.0), ((1.0, 3.0), 1.5)):
+        centre = f.call("pt_free", {"x": cx, "y": cy})
+        circles.append(f.call("ci_center_radius", {"center": centre, "r": r}))
+    point = f.call("pt_radical_center", {"c1": circles[0], "c2": circles[1], "c3": circles[2]})
+    powers = [
+        f.call("ms_power", {"p": point, "circle": circle}).state["value"]
+        for circle in circles
+    ]
+    assert powers[0] == pytest.approx(powers[1], abs=1e-9)
+    assert powers[0] == pytest.approx(powers[2], abs=1e-9)

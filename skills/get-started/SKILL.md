@@ -19,10 +19,13 @@ prose when the figure can be built.
    configuration.
 4. **Show.** Call `snapshot` and attach the PNG. Put the measurements in the
    summary.
-5. **Test a conjecture.** Use `drag_test`, not a second `check_relation`. Report
-   total / valid / invalid / holds / fails, the seed, and the worst sample. If
-   there is a counterexample, show its PNG.
-6. **Say it honestly.** “Holds on N/N valid samples” or the counterexample.
+5. **Test a conjecture.** Use `drag_test`, not a second `check_relation`. For
+   several relations at once use `drag_test_many`. Report total / valid /
+   invalid / holds / fails, the seed, and the worst sample. If there is a
+   counterexample, show its PNG.
+6. **Check exactly only when coordinates allow.** `exact_check` decides the
+   current configuration with sympy; report `unavailable` honestly.
+7. **Say it honestly.** “Holds on N/N valid samples” or the counterexample.
    Never “proved”.
 
 ## First move for a textbook problem

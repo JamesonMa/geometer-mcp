@@ -533,3 +533,16 @@ def pt_isodynamic(f, args):
         raise ValueError("which must be 1 (first isodynamic point) or 2 (second)")
     fermat_point = geom.fermat(a, b, c, which)
     return _point(*geom.isogonal_conjugate(a, b, c, fermat_point))
+
+
+@op(
+    "pt_radical_center",
+    family="pt",
+    params=[("c1", "ref"), ("c2", "ref"), ("c3", "ref")],
+    returns="point",
+    doc="The radical centre of three circles: the point where their pairwise "
+    "radical axes meet, having equal power with respect to all three.",
+)
+def pt_radical_center(f, args):
+    c1, c2, c3 = (args[key].state for key in ("c1", "c2", "c3"))
+    return _point(*geom.radical_center(c1, c2, c3))

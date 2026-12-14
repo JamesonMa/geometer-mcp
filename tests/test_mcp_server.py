@@ -234,3 +234,13 @@ def test_drag_test_many_returns_one_report_per_relation(tmp_path):
 def test_drag_test_many_rejects_an_empty_list():
     with pytest.raises(ValueError):
         GeometerServer().call_tool("drag_test_many", {"exprs": []})
+
+
+def test_cli_compact_flag_selects_the_smaller_surface(monkeypatch):
+    from geometer_mcp.mcp import server as server_module
+
+    captured = {}
+    monkeypatch.setattr(server_module, "run_stdio", lambda server: captured.setdefault("compact", server.compact))
+    monkeypatch.setattr(sys, "argv", ["geometer-mcp", "--compact"])
+    server_module.main()
+    assert captured["compact"] is True

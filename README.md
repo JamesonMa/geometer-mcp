@@ -222,7 +222,9 @@ are preserved. Useful flags: `--hosts kimi,opencode` to choose, `--command` to
 point at an existing server binary, `--no-install` to skip the install,
 `--no-skills` to write only MCP entries. To remove the geometer entries and the
 five copied skill folders again, run `geometer-agents --uninstall` (add
-`--dry-run` to preview); other servers and skills stay untouched.
+`--dry-run` to preview); other servers and skills stay untouched. Run
+`geometer-agents --status` to see, read-only, which hosts have the entry and
+how many skills are installed.
 
 If your client is not listed, any MCP client accepts the same stdio server:
 

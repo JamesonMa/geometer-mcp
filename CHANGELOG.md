@@ -10,7 +10,7 @@
   hosts, installs the server once, merges MCP configs (backing up each file,
   preserving other servers), and copies the five skills.
 - `geometer-mcp --version` and `--help` print and exit instead of waiting on
-  stdio.
+  stdio; `--compact` selects the core tool families like `GEOMETER_COMPACT=1`.
 
 ## 0.1.0
 

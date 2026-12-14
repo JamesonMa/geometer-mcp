@@ -358,3 +358,22 @@ def test_cli_version_flag(capsys):
         agents.main(["--version"])
     assert exit_info.value.code == 0
     assert capsys.readouterr().out.strip() == f"geometer-agents {__version__}"
+
+
+def test_status_reports_install_state_without_writing(tmp_path, capsys):
+    home = _home(tmp_path)
+    path = home / ".cursor" / "mcp.json"
+    _seed_json(path)
+
+    assert agents.main(["--status", "--hosts", "cursor", "--home", str(home)]) == 0
+    out = capsys.readouterr().out
+    assert "no geometer entry" in out
+    assert "skills 0/" in out
+
+    agents.install(home, ROOT, agents.Server(COMMAND), hosts=["cursor"], skills=True)
+    before = path.read_text(encoding="utf-8-sig")
+    assert agents.main(["--status", "--hosts", "cursor", "--home", str(home)]) == 0
+    out = capsys.readouterr().out
+    assert "geometer present" in out
+    assert "skills 5/5" in out
+    assert path.read_text(encoding="utf-8-sig") == before

@@ -432,6 +432,42 @@ def install(
     return results
 
 
+def _config_has_geometer(host: Host) -> bool:
+    if not host.config.exists():
+        return False
+    try:
+        if host.kind == "codex":
+            text = host.config.read_text(encoding="utf-8-sig")
+            return "[mcp_servers.geometer]" in text
+        data = _read_json(host.config)
+    except (OSError, TypeError, ValueError):
+        return False
+    key = "mcp" if host.kind == "opencode" else "mcpServers"
+    servers = data.get(key)
+    return isinstance(servers, dict) and "geometer" in servers
+
+
+def report_status(home: Path, hosts: list[str] | None = None) -> list[Result]:
+    """Read-only report of the geometer config entry and skills per host."""
+
+    selected = _select_hosts(home, hosts)
+    if not selected:
+        return [Result("all", False, "no supported agents detected")]
+    results: list[Result] = []
+    for host in selected:
+        configured = _config_has_geometer(host)
+        installed_skills = [
+            name for name in SKILL_NAMES if (host.skills / name / "SKILL.md").is_file()
+        ]
+        detail = (
+            f"config {'geometer present' if configured else 'no geometer entry'} "
+            f"at {host.config}; skills {len(installed_skills)}/{len(SKILL_NAMES)} "
+            f"at {host.skills}"
+        )
+        results.append(Result(host.name, True, detail, str(host.config)))
+    return results
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="geometer-agents",
@@ -461,6 +497,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="remove the geometer MCP entry and copied skills from each host",
     )
+    parser.add_argument(
+        "--status",
+        action="store_true",
+        help="show whether each host has the geometer entry and skills (read-only)",
+    )
     return parser
 
 
@@ -469,7 +510,7 @@ def main(argv: list[str] | None = None) -> int:
     home = args.home.expanduser().resolve()
     repo = args.repo.expanduser().resolve()
 
-    if not args.uninstall and not (repo / "pyproject.toml").is_file():
+    if not (args.uninstall or args.status) and not (repo / "pyproject.toml").is_file():
         print(
             f"error: not a Geometer checkout: {repo} (pass --repo pointing at the clone)",
             file=sys.stderr,
@@ -487,6 +528,12 @@ def main(argv: list[str] | None = None) -> int:
                 dry_run=args.dry_run,
                 skills=not args.no_skills,
             )
+        except (TypeError, ValueError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+    elif args.status:
+        try:
+            results = report_status(home, hosts=hosts)
         except (TypeError, ValueError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2

@@ -621,8 +621,9 @@ def run_stdio(server: GeometerServer, instream=None, outstream=None) -> None:
 
 
 USAGE = (
-    "usage: geometer-mcp [--version] [--help]\n\n"
-    "Serve Geometer over MCP on stdio (newline-delimited JSON-RPC)."
+    "usage: geometer-mcp [--version] [--compact] [--help]\n\n"
+    "Serve Geometer over MCP on stdio (newline-delimited JSON-RPC).\n"
+    "--compact lists only the core fig/pt/ix/ln/ci/ms/pr tool families."
 )
 
 
@@ -636,5 +637,5 @@ def main() -> None:
     if "--help" in argv or "-h" in argv:
         print(USAGE)
         return
-    compact = os.environ.get("GEOMETER_COMPACT") == "1"
+    compact = os.environ.get("GEOMETER_COMPACT") == "1" or "--compact" in argv
     run_stdio(GeometerServer(compact=compact))

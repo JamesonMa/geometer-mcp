@@ -21,6 +21,8 @@ def test_initialize_handshake_in_process():
     assert result["protocolVersion"] == "2025-11-25"
     assert result["serverInfo"]["name"] == "geometer-mcp"
     assert "tools" in result["capabilities"]
+    assert "drag_test" in result["instructions"]
+    assert "never 'proved'" in result["instructions"]
 
 
 def test_initialize_echoes_a_supported_requested_version():

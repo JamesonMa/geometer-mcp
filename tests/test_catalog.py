@@ -41,6 +41,7 @@ mc_define mc_apply mc_list mc_delete
 # the relation-evaluator op, and the pre-rename semicircle spelling.
 EXTRAS = {
     "arc_center_angles",
+    "pt_brocard",
     "check_relation",
     "ci_semicircle",
     "pt_gergonne",
@@ -49,6 +50,7 @@ EXTRAS = {
     "pt_move",
     "pt_nagel",
     "pt_spieker",
+    "pt_similitude_center",
     "pt_symmedian",
     "test_double",  # registered by tests/conftest.py
 }

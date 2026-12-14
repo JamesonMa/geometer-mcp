@@ -31,8 +31,8 @@ true, or survives a deformation.
 ## What comes back
 
 `total`, `valid`, `invalid`, `holds`, `fails`, `max_residual`, `min_margin`,
-`worst`, `seed`, `valid_fraction`, `inconclusive`, and a PNG of the worst valid
-sample.
+`worst`, `seed`, `valid_fraction`, `inconclusive`, `verdict`, and a PNG of the
+worst valid sample. `verdict` is a ready-made honest sentence you can quote.
 
 - `holds + fails == valid`
 - `valid + invalid == total`

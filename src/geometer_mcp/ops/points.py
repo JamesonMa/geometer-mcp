@@ -461,3 +461,53 @@ def _angle_between(u, v):
         raise DegenerateError("degenerate angle")
     cosang = max(-1.0, min(1.0, geom.dot(u, v) / (nu * nv)))
     return math.acos(cosang)
+
+
+@op(
+    "pt_similitude_center",
+    family="pt",
+    params=[("c1", "ref"), ("c2", "ref"), ("internal", "boolean")],
+    returns="point",
+    doc="The centre of similitude of two circles: the external centre by default "
+    "(internal=false), or the internal centre with internal=true. Equal radii "
+    "have no finite external centre.",
+    defaults={"internal": False},
+)
+def pt_similitude_center(f, args):
+    s1, s2 = args["c1"].state, args["c2"].state
+    (x1, y1), (x2, y2) = s1["center"], s2["center"]
+    r1, r2 = float(s1["r"]), float(s2["r"])
+    if args.get("internal", False):
+        denom = r1 + r2
+        if abs(denom) <= geom.EPS:
+            raise DegenerateError("two zero-radius circles have no similitude centre")
+        return _point((r1 * x2 + r2 * x1) / denom, (r1 * y2 + r2 * y1) / denom)
+    denom = r1 - r2
+    if abs(denom) <= geom.EPS:
+        raise DegenerateError(
+            "equal radii have no finite external centre of similitude"
+        )
+    return _point((r1 * x2 - r2 * x1) / denom, (r1 * y2 - r2 * y1) / denom)
+
+
+@op(
+    "pt_brocard",
+    family="pt",
+    params=[("a", "ref"), ("b", "ref"), ("c", "ref"), ("which", "integer")],
+    returns="point",
+    doc="A Brocard point of triangle abc. which=1 (default) is the first "
+    "Brocard point, where angle(OAB)=angle(OBC)=angle(OCA); which=2 is the "
+    "second, where angle(OAC)=angle(OCB)=angle(OBA).",
+    defaults={"which": 1},
+)
+def pt_brocard(f, args):
+    a, b, c = _triangle(args)
+    which = int(args.get("which", 1))
+    if which not in (1, 2):
+        raise ValueError("which must be 1 (first Brocard point) or 2 (second)")
+    la, lb, lc = geom.sides(a, b, c)
+    if which == 1:
+        weights = (la * la * lc * lc, la * la * lb * lb, lb * lb * lc * lc)
+    else:
+        weights = (la * la * lb * lb, lb * lb * lc * lc, lc * lc * la * la)
+    return _point(*geom.barycentric(a, b, c, weights))

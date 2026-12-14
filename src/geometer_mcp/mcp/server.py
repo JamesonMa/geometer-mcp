@@ -26,6 +26,14 @@ SUPPORTED_PROTOCOL_VERSIONS = (
 PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[-1]
 SERVER_NAME = "geometer-mcp"
 SERVER_VERSION = "0.2.0"
+SERVER_INSTRUCTIONS = (
+    "Geometer is a headless dynamic-geometry engine. Build figures with the "
+    "tool families (pt_, ln_, ci_, ix_, pg_, cn_, tf_, ms_, pr_, cl_, mc_, lo_), "
+    "measure them, and show the picture with snapshot. For any conjecture use "
+    "drag_test and report total/valid/invalid/holds/fails and the seed; say "
+    "'holds on N/N valid samples', never 'proved'. Use exact_check only for the "
+    "current configuration. Call catalog once to see every tool signature."
+)
 
 META_NAMES = {
     "batch",
@@ -169,6 +177,23 @@ META_TOOLS = [
         _schema({}),
     ),
 ]
+
+
+def _drag_verdict(report) -> str:
+    if report.inconclusive or report.valid == 0:
+        return (
+            f"Inconclusive: only {report.valid} of {report.total} samples were valid "
+            f"(seed {report.seed})."
+        )
+    if report.fails == 0:
+        return (
+            f"Holds on {report.holds}/{report.valid} valid samples within tolerance "
+            f"(seed {report.seed})."
+        )
+    return (
+        f"Fails on {report.fails} of {report.valid} valid samples; max residual "
+        f"{report.max_residual:.6g} (seed {report.seed})."
+    )
 
 
 def _snake(name: str) -> str:
@@ -381,6 +406,7 @@ class GeometerServer:
             "valid_fraction": report.valid_fraction,
             "inconclusive": report.inconclusive,
             "tolerance": report.tolerance,
+            "verdict": _drag_verdict(report),
             "_image": report.png,
         }
         if args.get("png_path") and report.png:
@@ -448,6 +474,7 @@ class GeometerServer:
                     "protocolVersion": version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                    "instructions": SERVER_INSTRUCTIONS,
                 },
             )
         if method == "ping":

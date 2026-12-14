@@ -141,6 +141,17 @@ def test_drag_test_meta_tool_attaches_a_picture():
     assert report["valid"] > 0
     assert report["holds"] == report["valid"]
     assert report["_image"].startswith(PNG_MAGIC)
+    assert report["verdict"].startswith(f"Holds on {report['holds']}/{report['valid']}")
+
+
+def test_drag_test_verdict_reports_a_failure():
+    server = GeometerServer()
+    server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 3.0, "y": 4.0})
+    report = server.call_tool("drag_test", {"expr": "dist(p0, p1) == 5", "n": 5})
+
+    assert report["fails"] > 0
+    assert report["verdict"].startswith(f"Fails on {report['fails']}")
 
 
 def test_session_figure_tools():

@@ -320,3 +320,48 @@ def test_isogonal_conjugate_of_centroid_is_symmedian_point():
     sym = f.call("pt_symmedian", {"a": a, "b": b, "c": c})
     iso = f.call("pt_isogonal_conjugate", {"a": a, "b": b, "c": c, "p": g.id})
     approx_point(iso.state, sym.state["x"], sym.state["y"], tol=1e-6)
+
+
+def test_similitude_center_of_two_circles():
+    f = Figure()
+    c1 = f.call("ci_center_radius", {"center": f.call("pt_free", {"x": 0.0, "y": 0.0}), "r": 1.0})
+    c2 = f.call("ci_center_radius", {"center": f.call("pt_free", {"x": 5.0, "y": 0.0}), "r": 3.0})
+
+    external = f.call("pt_similitude_center", {"c1": c1, "c2": c2})
+    internal = f.call("pt_similitude_center", {"c1": c1, "c2": c2, "internal": True})
+
+    assert external.state["x"] == pytest.approx(-2.5)
+    assert external.state["y"] == pytest.approx(0.0)
+    assert internal.state["x"] == pytest.approx(1.25)
+    assert internal.state["y"] == pytest.approx(0.0)
+
+    same = f.call("ci_center_radius", {"center": f.call("pt_free", {"x": 0.0, "y": 0.0}), "r": 1.0})
+    with pytest.raises(DegenerateError):
+        f.call("pt_similitude_center", {"c1": c1, "c2": same})
+
+
+def test_brocard_points_satisfy_their_angle_definition():
+    f = Figure()
+    A = f.call("pt_free", {"x": 0.0, "y": 0.0})
+    B = f.call("pt_free", {"x": 4.0, "y": 0.0})
+    C = f.call("pt_free", {"x": 0.0, "y": 3.0})
+    first = f.call("pt_brocard", {"a": A, "b": B, "c": C})
+    second = f.call("pt_brocard", {"a": A, "b": B, "c": C, "which": 2})
+
+    def angle_at(p, q, r):
+        u = (p.state["x"] - q.state["x"], p.state["y"] - q.state["y"])
+        v = (r.state["x"] - q.state["x"], r.state["y"] - q.state["y"])
+        nu = math.hypot(*u)
+        nv = math.hypot(*v)
+        return math.degrees(math.acos(max(-1.0, min(1.0, (u[0] * v[0] + u[1] * v[1]) / (nu * nv)))))
+
+    w1 = angle_at(first, A, B)
+    assert w1 == pytest.approx(angle_at(first, B, C), abs=TOL)
+    assert w1 == pytest.approx(angle_at(first, C, A), abs=TOL)
+    w2 = angle_at(second, A, C)
+    assert w2 == pytest.approx(angle_at(second, C, B), abs=TOL)
+    assert w2 == pytest.approx(angle_at(second, B, A), abs=TOL)
+    assert w1 == pytest.approx(w2, abs=TOL)
+
+    with pytest.raises(ValueError):
+        f.call("pt_brocard", {"a": A, "b": B, "c": C, "which": 3})

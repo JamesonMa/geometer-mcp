@@ -286,17 +286,21 @@ class Figure:
             self._undo.pop(0)
         self._redo.clear()
 
-    def undo(self) -> None:
+    def undo(self) -> bool:
+        """Undo the last change; return False when there is nothing to undo."""
         if not self._undo:
-            return
+            return False
         self._redo.append(self.to_json())
         self._restore(self._undo.pop())
+        return True
 
-    def redo(self) -> None:
+    def redo(self) -> bool:
+        """Redo the last undone change; return False when there is nothing to redo."""
         if not self._redo:
-            return
+            return False
         self._undo.append(self.to_json())
         self._restore(self._redo.pop())
+        return True
 
     def _restore(self, data: dict) -> None:
         self._counters = dict(data.get("metadata", {}).get("counters", {}))

@@ -134,3 +134,16 @@ def test_clear_then_undo():
 
     f.undo()
     assert len(f.objs) == 1
+
+
+def test_undo_and_redo_report_whether_anything_changed():
+    from geometer_mcp.core import Figure
+
+    f = Figure()
+    assert f.undo() is False
+    assert f.redo() is False
+    f.call("pt_free", {"x": 0.0, "y": 0.0})
+    assert f.undo() is True
+    assert f.undo() is False
+    assert f.redo() is True
+    assert f.redo() is False

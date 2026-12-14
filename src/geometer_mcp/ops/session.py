@@ -194,8 +194,7 @@ def fig_clone_op(f, args):
     action=True,
 )
 def fig_undo_op(f, args):
-    f.undo()
-    return {"undone": True}
+    return {"undone": f.undo()}
 
 
 @op(
@@ -207,5 +206,4 @@ def fig_undo_op(f, args):
     action=True,
 )
 def fig_redo_op(f, args):
-    f.redo()
-    return {"redone": True}
+    return {"redone": f.redo()}

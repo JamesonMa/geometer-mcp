@@ -346,12 +346,10 @@ class GeometerServer:
         return self.figure.clone().to_json()
 
     def _tool_fig_undo(self, args):
-        self.figure.undo()
-        return {"undone": True}
+        return {"undone": self.figure.undo(), "objects": len(self.figure.objs)}
 
     def _tool_fig_redo(self, args):
-        self.figure.redo()
-        return {"redone": True}
+        return {"redone": self.figure.redo(), "objects": len(self.figure.objs)}
 
     # ---- meta tools -----------------------------------------------------
 

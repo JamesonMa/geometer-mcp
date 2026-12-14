@@ -259,7 +259,7 @@ engine through the Python API, for the GitHub/Codex path.
 git clone https://github.com/JamesonMa/geometer-mcp
 cd geometer-mcp
 python -m pip install -e .
-python -m pytest -q          # 570 tests; all must pass
+python -m pytest -q          # all tests must pass
 ```
 
 If installation is not possible, run from the source tree:

@@ -16,6 +16,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import __version__
+
 SKILL_NAMES = (
     "construct",
     "drag-test",
@@ -451,6 +453,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-install", action="store_true", help="do not install the server")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-skills", action="store_true")
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
     parser.add_argument(
         "--uninstall",
         action="store_true",

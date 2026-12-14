@@ -349,3 +349,12 @@ def test_uninstall_does_not_require_a_checkout(tmp_path, capsys):
 
     assert code == 0
     assert "cursor" in capsys.readouterr().out
+
+
+def test_cli_version_flag(capsys):
+    from geometer_mcp import __version__
+
+    with pytest.raises(SystemExit) as exit_info:
+        agents.main(["--version"])
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == f"geometer-agents {__version__}"

@@ -264,6 +264,8 @@ def test_circle_and_polygon_labels_are_drawn():
 
     assert "omega" in svg
     assert "tri" in svg
+    _png_unlabelled, svg_without, _summary = render_snapshot(f, labels=False)
+    assert "omega" not in svg_without
 
 
 def test_line_and_conic_labels_are_drawn():

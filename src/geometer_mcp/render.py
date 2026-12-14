@@ -135,14 +135,7 @@ def _draw_object(ax, obj, bounds, labels: bool):
             zorder=3,
         )
         if labels and obj.label:
-            ax.annotate(
-                obj.label,
-                (st["x"], st["y"]),
-                textcoords="offset points",
-                xytext=(6, 6),
-                fontsize=9,
-                color=LABEL_COLOR,
-            )
+            _annotate_label(ax, obj.label, st["x"], st["y"])
         return
 
     if "lines" in st:
@@ -218,14 +211,7 @@ def _draw_object(ax, obj, bounds, labels: bool):
         if labels and obj.label and pts:
             cx = sum(p[0] for p in pts) / len(pts)
             cy = sum(p[1] for p in pts) / len(pts)
-            ax.annotate(
-                obj.label,
-                (cx, cy),
-                textcoords="offset points",
-                xytext=(6, 6),
-                fontsize=9,
-                color=LABEL_COLOR,
-            )
+            _annotate_label(ax, obj.label, cx, cy)
         return
 
     if "center" in st and "r" in st and "start" in st:
@@ -254,13 +240,11 @@ def _draw_object(ax, obj, bounds, labels: bool):
         )
         if labels and obj.label:
             mid = math.radians(theta1 + sweep / 2.0)
-            ax.annotate(
+            _annotate_label(
+                ax,
                 obj.label,
-                (centre[0] + st["r"] * math.cos(mid), centre[1] + st["r"] * math.sin(mid)),
-                textcoords="offset points",
-                xytext=(6, 6),
-                fontsize=9,
-                color=LABEL_COLOR,
+                centre[0] + st["r"] * math.cos(mid),
+                centre[1] + st["r"] * math.sin(mid),
             )
         return
 
@@ -278,13 +262,11 @@ def _draw_object(ax, obj, bounds, labels: bool):
         )
         if labels and obj.label:
             angle = math.radians(45.0)
-            ax.annotate(
+            _annotate_label(
+                ax,
                 obj.label,
-                (centre[0] + st["r"] * math.cos(angle), centre[1] + st["r"] * math.sin(angle)),
-                textcoords="offset points",
-                xytext=(6, 6),
-                fontsize=9,
-                color=LABEL_COLOR,
+                centre[0] + st["r"] * math.cos(angle),
+                centre[1] + st["r"] * math.sin(angle),
             )
         return
 

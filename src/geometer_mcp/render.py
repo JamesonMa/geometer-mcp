@@ -8,6 +8,7 @@ picture can be compared against a fresh one.
 from __future__ import annotations
 
 import io
+import math
 
 import matplotlib
 
@@ -186,6 +187,17 @@ def _draw_object(ax, obj, bounds, labels: bool):
             ax.plot(
                 [p[0]], [p[1]], marker="o", markersize=POINT_SIZE / 20, color=POLYGON_COLOR, zorder=3
             )
+        if labels and obj.label and pts:
+            cx = sum(p[0] for p in pts) / len(pts)
+            cy = sum(p[1] for p in pts) / len(pts)
+            ax.annotate(
+                obj.label,
+                (cx, cy),
+                textcoords="offset points",
+                xytext=(6, 6),
+                fontsize=9,
+                color=LABEL_COLOR,
+            )
         return
 
     if "center" in st and "r" in st and "start" in st:
@@ -212,6 +224,16 @@ def _draw_object(ax, obj, bounds, labels: bool):
                 zorder=2,
             )
         )
+        if labels and obj.label:
+            mid = math.radians(theta1 + sweep / 2.0)
+            ax.annotate(
+                obj.label,
+                (centre[0] + st["r"] * math.cos(mid), centre[1] + st["r"] * math.sin(mid)),
+                textcoords="offset points",
+                xytext=(6, 6),
+                fontsize=9,
+                color=LABEL_COLOR,
+            )
         return
 
     if "center" in st and "r" in st:
@@ -226,6 +248,16 @@ def _draw_object(ax, obj, bounds, labels: bool):
                 zorder=2,
             )
         )
+        if labels and obj.label:
+            angle = math.radians(45.0)
+            ax.annotate(
+                obj.label,
+                (centre[0] + st["r"] * math.cos(angle), centre[1] + st["r"] * math.sin(angle)),
+                textcoords="offset points",
+                xytext=(6, 6),
+                fontsize=9,
+                color=LABEL_COLOR,
+            )
         return
 
     if "a" in st and "b" in st:

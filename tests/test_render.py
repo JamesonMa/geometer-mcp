@@ -252,3 +252,15 @@ def test_show_axes_keeps_the_frame_and_title_adds_a_caption():
 
         plt.close(hidden)
         plt.close(shown)
+
+
+def test_circle_and_polygon_labels_are_drawn():
+    f, ids, circle = build_pentagon()
+    f.set_label(circle.id, "omega")
+    poly = f.call("pg_points", {"points": [ids["A"], ids["B"], ids["C"]]})
+    f.set_label(poly.id, "tri")
+
+    _png, svg, _summary = render_snapshot(f, labels=True)
+
+    assert "omega" in svg
+    assert "tri" in svg

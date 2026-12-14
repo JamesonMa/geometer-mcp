@@ -114,3 +114,14 @@ def test_json_is_the_plain_schema_not_a_repr():
     data = json.loads(dumps(f))
     assert isinstance(data, dict)
     assert all(isinstance(entry["params"], dict) for entry in data["objects"])
+
+
+def test_save_creates_parent_folders_and_round_trips(tmp_path):
+    from geometer_mcp import serialize
+
+    f = Figure()
+    f.call("pt_free", {"x": 1.0, "y": 2.0})
+    target = tmp_path / "nested" / "dir" / "figure.json"
+    serialize.save(f, target)
+    loaded = serialize.load(target)
+    assert list(loaded.objs) == list(f.objs)

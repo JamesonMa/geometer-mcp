@@ -24,10 +24,13 @@ def loads(text: str) -> Figure:
 
 
 def save(figure: Figure, path: str | Path) -> None:
-    """Write a figure to a JSON file."""
-    Path(path).write_text(dumps(figure), encoding="utf-8")
+    """Write a figure to a JSON file, creating parent folders if needed."""
+    target = Path(path).expanduser()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(dumps(figure))
 
 
 def load(path: str | Path) -> Figure:
     """Read a figure from a JSON file."""
-    return loads(Path(path).read_text(encoding="utf-8"))
+    return loads(Path(path).expanduser().read_text(encoding="utf-8"))

@@ -33,6 +33,7 @@ META_NAMES = {
     "check_for_updates",
     "check_relation",
     "drag_test",
+    "exact_check",
     "snapshot",
 }
 COMPACT_FAMILIES = {"fig", "pt", "ix", "ln", "ci", "ms", "pr"}
@@ -120,6 +121,14 @@ META_TOOLS = [
             },
             ["expr"],
         ),
+    ),
+    (
+        "exact_check",
+        (
+            "Check a relation exactly at the current configuration with sympy "
+            "(verified, unavailable or failed). Not a proof over free parameters."
+        ),
+        _schema({"expr": {"type": "string"}}, ["expr"]),
     ),
     (
         "drag_test",
@@ -228,6 +237,8 @@ class GeometerServer:
             return self._catalog()
         if name == "check_relation":
             return self._check_relation(args)
+        if name == "exact_check":
+            return self._exact_check(args)
         if name == "drag_test":
             return self._drag_test(args)
         if name == "snapshot":
@@ -337,6 +348,12 @@ class GeometerServer:
 
             report["exact"] = exact_check(self.figure, args["expr"])
         return report
+
+    def _exact_check(self, args) -> dict:
+        from ..exact import exact_check
+
+        report = exact_check(self.figure, args["expr"])
+        return {"expression": args["expr"], **report}
 
     def _drag_test(self, args) -> dict:
         from ..drag import drag_test

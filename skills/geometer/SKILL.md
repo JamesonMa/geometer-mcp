@@ -56,10 +56,11 @@ single-configuration check, not a proof.
 
 ## Exact checks
 
-`check_relation` with `exact=true`, or the `exact_check` API, re-evaluates the
-current configuration with sympy. Status is `verified`, `unavailable` or
-`failed`. Use it when the coordinates are small rationals or simple quadratic
-surds; otherwise report `unavailable`, not a guess.
+The `exact_check` tool (or `check_relation` with `exact=true`, or the Python
+`exact_check` API) re-evaluates the current configuration with sympy. Status is
+`verified`, `unavailable` or `failed`. Use it when the coordinates are small
+rationals or simple quadratic surds; otherwise report `unavailable`, not a
+guess.
 
 ## Branch indices
 

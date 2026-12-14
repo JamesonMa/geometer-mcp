@@ -118,6 +118,17 @@ def test_check_relation_can_run_exactly():
     assert report["exact"]["status"] == "verified"
 
 
+def test_exact_check_meta_tool():
+    server = GeometerServer()
+    server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 3.0, "y": 4.0})
+    report = server.call_tool("exact_check", {"expr": "dist(p0, p1) == 5"})
+
+    assert report["expression"] == "dist(p0, p1) == 5"
+    assert report["holds"] is True
+    assert report["status"] == "verified"
+
+
 def test_drag_test_meta_tool_attaches_a_picture():
     report = GeometerServer(figure=build_pentagon()).call_tool(
         "drag_test",

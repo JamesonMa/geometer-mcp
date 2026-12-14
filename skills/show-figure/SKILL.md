@@ -27,6 +27,8 @@ It returns an image block (PNG) and a text block with a markdown summary.
 - The **SVG** is for the teacher to save or print; include it only when asked.
 - Add `"png_path"` and/or `"svg_path"` to save the picture straight to disk;
   the response echoes the absolute paths written. Use paths the teacher gave you.
+- Add `"title"` for a short caption drawn above the figure (for example the
+  problem name or “P on arc BC”).
 - The **summary** lists every object id, kind, label and coordinates. Use it to
   quote exact values, not rounded guesses.
 

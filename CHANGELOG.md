@@ -4,7 +4,7 @@
 
 - `snapshot` accepts `png_path` and `svg_path` to write the picture to disk as
   well as returning it, so clients that cannot show image blocks still deliver
-  a file, and the teacher gets a picture to keep.
+  a file, and the teacher gets a picture to keep. `title` adds a caption.
 - `geometer-agents`: one cross-agent installer for Claude Code, Antigravity,
   opencode, Kimi Code, dsh, Codex, Gemini CLI and Cursor. It detects installed
   hosts, installs the server once, merges MCP configs (backing up each file,

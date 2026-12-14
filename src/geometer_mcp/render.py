@@ -312,7 +312,7 @@ def _state_text(obj) -> str:
     return " ".join(parts)
 
 
-def build_figure(figure: Figure, labels: bool = True, size=(800, 600)):
+def build_figure(figure: Figure, labels: bool = True, size=(800, 600), title: str | None = None):
     """Build the matplotlib figure for a geometer figure.
 
     Returns ``(matplotlib_figure, axes)``. The caller is responsible for
@@ -331,6 +331,8 @@ def build_figure(figure: Figure, labels: bool = True, size=(800, 600)):
     # depend on matplotlib's layout choices.
     ax.set_aspect("equal", adjustable="box")
     ax.axis("off")
+    if title:
+        ax.set_title(str(title), fontsize=12, color="#1f2933")
     fig.patch.set_facecolor("white")
     return fig, ax
 
@@ -340,6 +342,7 @@ def render_snapshot(
     labels: bool = True,
     measurements=None,
     size=(800, 600),
+    title: str | None = None,
 ) -> tuple[bytes, str, str]:
     """Render a figure.
 
@@ -347,7 +350,7 @@ def render_snapshot(
     looks at; the SVG is what a person would save; the summary is the textual
     description of the figure.
     """
-    fig, _ax = build_figure(figure, labels=labels, size=size)
+    fig, _ax = build_figure(figure, labels=labels, size=size, title=title)
 
     png_buffer = io.BytesIO()
     fig.savefig(png_buffer, format="png", facecolor="white", metadata={"Software": None})

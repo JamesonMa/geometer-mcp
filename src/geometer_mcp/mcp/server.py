@@ -148,6 +148,7 @@ META_TOOLS = [
                 "include_svg": {"type": "boolean"},
                 "png_path": {"type": "string"},
                 "svg_path": {"type": "string"},
+                "title": {"type": "string"},
             }
         ),
     ),
@@ -379,6 +380,7 @@ class GeometerServer:
             labels=bool(args.get("labels", True)),
             measurements=args.get("measurements"),
             size=size,
+            title=args.get("title"),
         )
         payload = {"summary": summary, "_image": png}
         if args.get("include_svg"):

@@ -86,7 +86,8 @@ def test_snapshot_can_write_png_and_svg_files(tmp_path):
     svg_path = tmp_path / "out" / "figure.svg"
 
     snapshot = server.call_tool(
-        "snapshot", {"png_path": str(png_path), "svg_path": str(svg_path)}
+        "snapshot",
+        {"png_path": str(png_path), "svg_path": str(svg_path), "title": "Test figure"},
     )
 
     assert snapshot["png_path"] == str(png_path.resolve())
@@ -94,6 +95,7 @@ def test_snapshot_can_write_png_and_svg_files(tmp_path):
     assert png_path.read_bytes() == snapshot["_image"]
     assert "<svg" in svg_path.read_text(encoding="utf-8")
     assert "svg" not in snapshot  # still opt-in only
+    assert "Test figure" in svg_path.read_text(encoding="utf-8")
 
 
 def test_check_relation_meta_tool():

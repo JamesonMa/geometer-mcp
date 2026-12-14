@@ -206,3 +206,12 @@ def test_collinear_points_have_no_circumcircle():
     c = f.call("pt_free", {"x": 2.0, "y": 0.0}).id
     with pytest.raises(DegenerateError):
         f.call("ci_through3", {"a": a, "b": b, "c": c})
+
+
+def test_arc_length_is_radius_times_radians():
+    f = Figure()
+    c = f.call("pt_free", {"x": 0.0, "y": 0.0})
+    arc = f.call("arc_center_angles", {"center": c, "r": 2.0, "start": 0.0, "end": 90.0})
+    length = f.call("ms_arc_length", {"arc": arc})
+    assert length.state["value"] == pytest.approx(3.141592653589793)
+    assert length.state["kind"] == "number"

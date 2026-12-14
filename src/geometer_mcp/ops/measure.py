@@ -100,6 +100,20 @@ def ms_arc_measure(f, args):
 
 
 @op(
+    "ms_arc_length",
+    family="ms",
+    params=[("arc", "ref")],
+    returns="measurement",
+    doc="The length of an arc along its circle: radius times the arc's angle "
+    "in radians.",
+)
+def ms_arc_length(f, args):
+    st = args["arc"].state
+    sweep = abs(float(st["end"]) - float(st["start"]))
+    return _number(float(st["r"]) * math.radians(sweep))
+
+
+@op(
     "ms_area",
     family="ms",
     params=[("obj", "ref")],

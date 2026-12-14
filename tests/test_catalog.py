@@ -41,6 +41,7 @@ mc_define mc_apply mc_list mc_delete
 # the relation-evaluator op, and the pre-rename semicircle spelling.
 EXTRAS = {
     "arc_center_angles",
+    "ms_arc_length",
     "pt_brocard",
     "check_relation",
     "ci_semicircle",

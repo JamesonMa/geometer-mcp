@@ -61,6 +61,7 @@ Branches are sorted by `(x, y)`. A tangent gives one point for both branches.
 
 ## Classical constructions
 
+- `pt_orthopole(a, b, c, p, q)` — the orthopole of line pq for triangle abc.
 - `cl_euler_line(a, b, c)` — centroid, orthocentre, circumcentre are collinear.
 - `cl_simson_line(p, a, b, c)` — p must be on the circumcircle.
 - `cl_miquel_point(a, b, c, d)` — quadrilateral Miquel point.

@@ -49,6 +49,7 @@ EXTRAS = {
     "pt_mittenpunkt",
     "pt_move",
     "pt_nagel",
+    "pt_orthopole",
     "pt_spieker",
     "pt_similitude_center",
     "pt_symmedian",

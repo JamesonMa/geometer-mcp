@@ -365,3 +365,33 @@ def test_brocard_points_satisfy_their_angle_definition():
 
     with pytest.raises(ValueError):
         f.call("pt_brocard", {"a": A, "b": B, "c": C, "which": 3})
+
+
+def test_orthopole_is_concurrent_on_all_three_perpendiculars():
+    f = Figure()
+    A = f.call("pt_free", {"x": 0.3, "y": 0.7})
+    B = f.call("pt_free", {"x": 5.1, "y": -0.4})
+    C = f.call("pt_free", {"x": 1.9, "y": 4.2})
+    P = f.call("pt_free", {"x": 0.0, "y": 0.0})
+    Q = f.call("pt_free", {"x": 1.0, "y": 0.6})
+    X = f.call("pt_orthopole", {"a": A, "b": B, "c": C, "p": P, "q": Q})
+
+    from geometer_mcp import geom
+
+    # X lies on the line through each foot perpendicular to the opposite side:
+    # the perpendicular distance from X to that line is |dot(X - foot, side unit)|.
+    x = (X.state["x"], X.state["y"])
+    for vertex, u, v in ((A, B, C), (B, C, A), (C, A, B)):
+        va = (vertex.state["x"], vertex.state["y"])
+        uu = (u.state["x"], u.state["y"])
+        vv = (v.state["x"], v.state["y"])
+        pp = (P.state["x"], P.state["y"])
+        qq = (Q.state["x"], Q.state["y"])
+        foot = geom.project_point(va, pp, qq)
+        side = geom.sub(vv, uu)
+        unit = geom.unit(side)
+        gap = abs(geom.dot(geom.sub(x, foot), unit))
+        assert gap == pytest.approx(0.0, abs=1e-9)
+
+    with pytest.raises(DegenerateError):
+        f.call("pt_orthopole", {"a": A, "b": B, "c": C, "p": P, "q": P})

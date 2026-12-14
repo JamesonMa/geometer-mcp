@@ -673,3 +673,25 @@ def nine_point_circle(a, b, c):
     o = circumcenter(a, b, c)
     return {"center": centre, "r": dist(o, a) / 2.0}
 
+
+
+def orthopole(a, b, c, p, q):
+    """The orthopole of the line through p and q for triangle abc.
+
+    Drop perpendiculars from a, b, c to line pq, giving feet d, e, f. The lines
+    through d, e, f perpendicular to bc, ca, ab respectively are concurrent;
+    their common point is the orthopole.
+    """
+
+    if norm(sub(q, p)) <= EPS:
+        raise DegenerateError("coincident points define no line")
+
+    def perpendicular_through(point, u, v):
+        dx, dy = sub(v, u)
+        return line_through(point, add(point, (-dy, dx)))
+
+    d = project_point(a, p, q)
+    e = project_point(b, p, q)
+    first = perpendicular_through(d, b, c)
+    second = perpendicular_through(e, c, a)
+    return intersect_lines(first, second)

@@ -511,3 +511,19 @@ def pt_brocard(f, args):
     else:
         weights = (la * la * lb * lb, lb * lb * lc * lc, lc * lc * la * la)
     return _point(*geom.barycentric(a, b, c, weights))
+
+
+@op(
+    "pt_orthopole",
+    family="pt",
+    params=[("a", "ref"), ("b", "ref"), ("c", "ref"), ("p", "ref"), ("q", "ref")],
+    returns="point",
+    doc="The orthopole of the line through p and q with respect to triangle abc: "
+    "drop perpendiculars from a, b, c to line pq and erect perpendiculars to "
+    "bc, ca, ab through the feet; they concur at this point.",
+)
+def pt_orthopole(f, args):
+    a, b, c = _triangle(args)
+    p = _pt(args["p"].state)
+    q = _pt(args["q"].state)
+    return _point(*geom.orthopole(a, b, c, p, q))

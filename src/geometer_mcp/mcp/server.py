@@ -132,6 +132,7 @@ META_TOOLS = [
                 "tol": {"type": "number"},
                 "ranges": {"type": "object"},
                 "exact": {"type": "boolean"},
+                "png_path": {"type": "string"},
             },
             ["expr"],
         ),
@@ -149,6 +150,7 @@ META_TOOLS = [
                 "png_path": {"type": "string"},
                 "svg_path": {"type": "string"},
                 "title": {"type": "string"},
+                "show_axes": {"type": "boolean"},
             }
         ),
     ),
@@ -364,6 +366,11 @@ class GeometerServer:
             "tolerance": report.tolerance,
             "_image": report.png,
         }
+        if args.get("png_path") and report.png:
+            path = Path(args["png_path"]).expanduser()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(report.png)
+            payload["png_path"] = str(path.resolve())
         return payload
 
     def _check_for_updates(self) -> dict:
@@ -381,6 +388,7 @@ class GeometerServer:
             measurements=args.get("measurements"),
             size=size,
             title=args.get("title"),
+            show_axes=bool(args.get("show_axes", False)),
         )
         payload = {"summary": summary, "_image": png}
         if args.get("include_svg"):

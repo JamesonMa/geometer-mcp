@@ -163,3 +163,17 @@ def test_cli_version_and_help_flags(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["geometer-mcp", "--help"])
     server_module.main()
     assert "usage: geometer-mcp" in capsys.readouterr().out
+
+
+def test_drag_test_can_save_the_image_to_disk(tmp_path):
+    server = GeometerServer()
+    server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 3.0, "y": 0.0})
+    target = tmp_path / "counterexample.png"
+    report = server.call_tool(
+        "drag_test",
+        {"expr": "dist(p0, p1) == 5", "n": 5, "png_path": str(target)},
+    )
+
+    assert report["png_path"] == str(target.resolve())
+    assert target.read_bytes().startswith(PNG_MAGIC)

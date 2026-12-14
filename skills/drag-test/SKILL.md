@@ -25,6 +25,8 @@ true, or survives a deformation.
 - `ranges` overrides a parameter interval for this call. An object can also carry
   a range set by `fig_range` or by the fixture.
 - `tol` is the relative tolerance used to decide a numeric relation.
+- `png_path` saves the rendered worst-sample PNG to that path and echoes the
+  absolute path as `png_path` in the response.
 
 ## What comes back
 

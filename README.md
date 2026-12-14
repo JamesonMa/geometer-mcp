@@ -220,7 +220,9 @@ package, `geometer-agents` is the same command.
 Every config is backed up to `<file>.bak` before writing, and other MCP servers
 are preserved. Useful flags: `--hosts kimi,opencode` to choose, `--command` to
 point at an existing server binary, `--no-install` to skip the install,
-`--no-skills` to write only MCP entries.
+`--no-skills` to write only MCP entries. To remove the geometer entries and the
+five copied skill folders again, run `geometer-agents --uninstall` (add
+`--dry-run` to preview); other servers and skills stay untouched.
 
 If your client is not listed, any MCP client accepts the same stdio server:
 

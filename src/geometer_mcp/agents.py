@@ -287,6 +287,110 @@ def resolve_server(
     return Server(str(python), ["-m", "geometer_mcp"])
 
 
+def _select_hosts(home: Path, hosts: list[str] | None) -> list[Host]:
+    available = hosts_for(home)
+    known = {host.name: host for host in available}
+    if hosts is None or "all" in hosts:
+        return [host for host in available if _detected(host)]
+    selected: list[Host] = []
+    for name in hosts:
+        if name not in known:
+            raise ValueError(f"unknown host {name!r}; choose from {sorted(known)}")
+        selected.append(known[name])
+    return selected
+
+
+def _remove_json_entry(host: Host, dry_run: bool) -> bool:
+    if not host.config.exists():
+        return False
+    data = _read_json(host.config)
+    key = "mcp" if host.kind == "opencode" else "mcpServers"
+    servers = data.get(key)
+    if not isinstance(servers, dict) or "geometer" not in servers:
+        return False
+    if not dry_run:
+        del servers["geometer"]
+        _write_json(host.config, data)
+    return True
+
+
+def _remove_codex(host: Host, dry_run: bool) -> bool:
+    path = host.config
+    if not path.exists():
+        return False
+    lines = path.read_text(encoding="utf-8-sig").splitlines(keepends=True)
+    start = next(
+        (i for i, line in enumerate(lines) if line.strip() == "[mcp_servers.geometer]"),
+        None,
+    )
+    if start is None:
+        return False
+    end = start + 1
+    while end < len(lines) and not lines[end].lstrip().startswith("["):
+        end += 1
+    before = "".join(lines[:start]).rstrip("\n")
+    after = "".join(lines[end:]).lstrip("\n")
+    text = before + ("\n\n" if before and after else "") + after
+    if text and not text.endswith("\n"):
+        text += "\n"
+    if not dry_run:
+        _backup(path)
+        with path.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+    return True
+
+
+def _remove_skills(host: Host, dry_run: bool) -> list[str]:
+    removed: list[str] = []
+    for name in SKILL_NAMES:
+        destination = host.skills / name
+        if (destination / "SKILL.md").is_file():
+            removed.append(name)
+            if not dry_run:
+                shutil.rmtree(destination)
+    return removed
+
+
+def uninstall(
+    home: Path,
+    hosts: list[str] | None = None,
+    dry_run: bool = False,
+    skills: bool = True,
+) -> list[Result]:
+    """Remove the geometer MCP entry and copied skills from each selected host.
+
+    Other MCP servers and unrelated skills are left untouched. Every changed
+    config is backed up to ``.bak`` first.
+    """
+
+    selected = _select_hosts(home, hosts)
+    if not selected:
+        return [Result("all", False, "no supported agents detected")]
+    results: list[Result] = []
+    skill_targets: set[Path] = set()
+    for host in selected:
+        try:
+            if host.kind == "codex":
+                removed_entry = _remove_codex(host, dry_run)
+            else:
+                removed_entry = _remove_json_entry(host, dry_run)
+            detail = f"config -> {host.config}"
+            if not removed_entry:
+                detail += " (no geometer entry)"
+            if skills and host.skills not in skill_targets:
+                skill_targets.add(host.skills)
+                removed = _remove_skills(host, dry_run)
+                detail += (
+                    f"; skills removed from {host.skills}: {', '.join(removed)}"
+                    if removed
+                    else f"; no skills found at {host.skills}"
+                )
+            results.append(Result(host.name, True, detail, str(host.config)))
+        except Exception as error:  # noqa: BLE001 - report per host, keep going
+            results.append(Result(host.name, False, str(error)))
+    return results
+
+
 def install(
     home: Path,
     repo: Path,
@@ -297,19 +401,7 @@ def install(
 ) -> list[Result]:
     """Configure each selected host. ``hosts=None`` means every detected host."""
 
-    available = hosts_for(home)
-    known = {host.name: host for host in available}
-    if hosts is None:
-        selected = [host for host in available if _detected(host)]
-    else:
-        selected = []
-        for name in hosts:
-            if name == "all":
-                selected = [host for host in available if _detected(host)]
-                break
-            if name not in known:
-                raise ValueError(f"unknown host {name!r}; choose from {sorted(known)}")
-            selected.append(known[name])
+    selected = _select_hosts(home, hosts)
     if not selected:
         return [Result("all", False, "no supported agents detected")]
 
@@ -359,6 +451,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-install", action="store_true", help="do not install the server")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-skills", action="store_true")
+    parser.add_argument(
+        "--uninstall",
+        action="store_true",
+        help="remove the geometer MCP entry and copied skills from each host",
+    )
     return parser
 
 
@@ -371,32 +468,43 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: not a Geometer checkout: {repo}", file=sys.stderr)
         return 2
 
-    try:
-        if args.dry_run and not args.command:
-            server = Server("geometer-mcp")
-        else:
-            server = resolve_server(
-                repo, home, command=args.command, install=not args.no_install
-            )
-    except Exception as error:  # noqa: BLE001
-        print(f"error: could not prepare the server: {error}", file=sys.stderr)
-        return 2
-
     hosts = None if args.hosts.strip() == "all" else [
         name.strip() for name in args.hosts.split(",") if name.strip()
     ]
-    try:
-        results = install(
-            home,
-            repo,
-            server,
-            hosts=hosts,
-            dry_run=args.dry_run,
-            skills=not args.no_skills,
-        )
-    except (TypeError, ValueError) as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 2
+    if args.uninstall:
+        try:
+            results = uninstall(
+                home,
+                hosts=hosts,
+                dry_run=args.dry_run,
+                skills=not args.no_skills,
+            )
+        except (TypeError, ValueError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+    else:
+        try:
+            if args.dry_run and not args.command:
+                server = Server("geometer-mcp")
+            else:
+                server = resolve_server(
+                    repo, home, command=args.command, install=not args.no_install
+                )
+        except Exception as error:  # noqa: BLE001
+            print(f"error: could not prepare the server: {error}", file=sys.stderr)
+            return 2
+        try:
+            results = install(
+                home,
+                repo,
+                server,
+                hosts=hosts,
+                dry_run=args.dry_run,
+                skills=not args.no_skills,
+            )
+        except (TypeError, ValueError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
 
     failures = 0
     for result in results:

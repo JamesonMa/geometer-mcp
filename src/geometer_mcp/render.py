@@ -312,7 +312,13 @@ def _state_text(obj) -> str:
     return " ".join(parts)
 
 
-def build_figure(figure: Figure, labels: bool = True, size=(800, 600), title: str | None = None):
+def build_figure(
+    figure: Figure,
+    labels: bool = True,
+    size=(800, 600),
+    title: str | None = None,
+    show_axes: bool = False,
+):
     """Build the matplotlib figure for a geometer figure.
 
     Returns ``(matplotlib_figure, axes)``. The caller is responsible for
@@ -330,7 +336,13 @@ def build_figure(figure: Figure, labels: bool = True, size=(800, 600), title: st
     # ``datalim`` silently overrides the limits, which makes the saved view
     # depend on matplotlib's layout choices.
     ax.set_aspect("equal", adjustable="box")
-    ax.axis("off")
+    if show_axes:
+        ax.grid(True, color="#cbd2d9", linewidth=0.6, alpha=0.8)
+        ax.tick_params(labelsize=8, colors="#52606d")
+        for spine in ax.spines.values():
+            spine.set_color("#9aa5b1")
+    else:
+        ax.axis("off")
     if title:
         ax.set_title(str(title), fontsize=12, color="#1f2933")
     fig.patch.set_facecolor("white")
@@ -343,6 +355,7 @@ def render_snapshot(
     measurements=None,
     size=(800, 600),
     title: str | None = None,
+    show_axes: bool = False,
 ) -> tuple[bytes, str, str]:
     """Render a figure.
 
@@ -350,7 +363,9 @@ def render_snapshot(
     looks at; the SVG is what a person would save; the summary is the textual
     description of the figure.
     """
-    fig, _ax = build_figure(figure, labels=labels, size=size, title=title)
+    fig, _ax = build_figure(
+        figure, labels=labels, size=size, title=title, show_axes=show_axes
+    )
 
     png_buffer = io.BytesIO()
     fig.savefig(png_buffer, format="png", facecolor="white", metadata={"Software": None})

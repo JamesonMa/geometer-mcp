@@ -235,3 +235,20 @@ def test_conics_loci_and_point_lists_render():
     f.call("cn_intersections", {"c1": first, "c2": second})
     png, _svg, _summary = render_snapshot(f)
     assert png.startswith(PNG_MAGIC)
+
+
+def test_show_axes_keeps_the_frame_and_title_adds_a_caption():
+    from geometer_mcp.render import build_figure
+
+    f, _ids, _circle = build_pentagon()
+    hidden, _ = build_figure(f)
+    shown, _ = build_figure(f, title="Pentagon", show_axes=True)
+    try:
+        assert hidden.axes[0].axison is False
+        assert shown.axes[0].axison is True
+        assert shown.axes[0].get_title() == "Pentagon"
+    finally:
+        import matplotlib.pyplot as plt
+
+        plt.close(hidden)
+        plt.close(shown)

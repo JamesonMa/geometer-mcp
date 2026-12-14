@@ -29,6 +29,9 @@ It returns an image block (PNG) and a text block with a markdown summary.
   the response echoes the absolute paths written. Use paths the teacher gave you.
 - Add `"title"` for a short caption drawn above the figure (for example the
   problem name or “P on arc BC”).
+- Add `"show_axes": true` when coordinates matter (coordinate geometry,
+  function graphs) to draw an axes frame and light grid; leave it off for pure
+  synthetic figures.
 - The **summary** lists every object id, kind, label and coordinates. Use it to
   quote exact values, not rounded guesses.
 

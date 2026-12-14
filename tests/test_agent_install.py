@@ -240,3 +240,90 @@ def test_cli_dry_run_needs_no_server_install(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "dry run" in result.stdout
     assert not (home / ".kimi-code" / "mcp.json").exists()
+
+
+def test_uninstall_removes_only_geometer_and_keeps_other_servers(tmp_path):
+    home = _home(tmp_path)
+    path = home / ".cursor" / "mcp.json"
+    _seed_json(path)
+    agents.install(home, ROOT, agents.Server(COMMAND), hosts=["cursor"], skills=False)
+
+    results = agents.uninstall(home, hosts=["cursor"])
+
+    assert results[0].ok, results[0].detail
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    assert "geometer" not in data["mcpServers"]
+    assert data["mcpServers"]["other"]["command"] == "other.exe"
+    assert data["keep"] is True
+
+
+def test_uninstall_removes_copied_skills_only(tmp_path):
+    home = _home(tmp_path)
+    skills_root = home / ".cursor" / "skills"
+    (skills_root / "custom").mkdir(parents=True)
+    (skills_root / "custom" / "SKILL.md").write_text("mine", encoding="utf-8")
+    agents.install(
+        home, ROOT, agents.Server(COMMAND), hosts=["cursor"], skills=True
+    )
+    assert (skills_root / "geometer" / "SKILL.md").is_file()
+
+    agents.uninstall(home, hosts=["cursor"], skills=True)
+
+    assert not (skills_root / "geometer").exists()
+    assert (skills_root / "custom" / "SKILL.md").read_text(encoding="utf-8") == "mine"
+
+
+def test_uninstall_codex_removes_its_table_and_keeps_the_rest(tmp_path):
+    home = _home(tmp_path)
+    path = home / ".codex" / "config.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text('model = "o3"\n\n[mcp_servers.other]\ncommand = "other.exe"\n', encoding="utf-8")
+    agents.install(home, ROOT, agents.Server(COMMAND), hosts=["codex"], skills=False)
+    assert "[mcp_servers.geometer]" in path.read_text(encoding="utf-8")
+
+    results = agents.uninstall(home, hosts=["codex"], skills=False)
+
+    assert results[0].ok, results[0].detail
+    text = path.read_text(encoding="utf-8")
+    assert "[mcp_servers.geometer]" not in text
+    assert "geometer-mcp.exe" not in text
+    assert 'model = "o3"' in text
+    assert "[mcp_servers.other]" in text
+
+
+def test_uninstall_dry_run_changes_nothing(tmp_path):
+    home = _home(tmp_path)
+    path = home / ".cursor" / "mcp.json"
+    _seed_json(path)
+    agents.install(home, ROOT, agents.Server(COMMAND), hosts=["cursor"], skills=False)
+    before = path.read_text(encoding="utf-8-sig")
+
+    results = agents.uninstall(home, hosts=["cursor"], dry_run=True)
+
+    assert results[0].ok, results[0].detail
+    assert path.read_text(encoding="utf-8-sig") == before
+
+
+def test_cli_uninstall_flag(tmp_path, capsys):
+    home = _home(tmp_path)
+    path = home / ".cursor" / "mcp.json"
+    _seed_json(path)
+    agents.install(home, ROOT, agents.Server(COMMAND), hosts=["cursor"], skills=False)
+
+    code = agents.main(
+        [
+            "--uninstall",
+            "--hosts",
+            "cursor",
+            "--home",
+            str(home),
+            "--repo",
+            str(ROOT),
+            "--no-skills",
+        ]
+    )
+
+    assert code == 0
+    assert "cursor" in capsys.readouterr().out
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    assert "geometer" not in data["mcpServers"]

@@ -327,3 +327,25 @@ def test_cli_uninstall_flag(tmp_path, capsys):
     assert "cursor" in capsys.readouterr().out
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     assert "geometer" not in data["mcpServers"]
+
+
+def test_uninstall_does_not_require_a_checkout(tmp_path, capsys):
+    home = _home(tmp_path)
+    path = home / ".cursor" / "mcp.json"
+    _seed_json(path)
+
+    code = agents.main(
+        [
+            "--uninstall",
+            "--hosts",
+            "cursor",
+            "--home",
+            str(home),
+            "--repo",
+            str(tmp_path / "not-a-checkout"),
+            "--no-skills",
+        ]
+    )
+
+    assert code == 0
+    assert "cursor" in capsys.readouterr().out

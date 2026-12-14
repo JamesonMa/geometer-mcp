@@ -188,6 +188,7 @@ META_TOOLS = [
                 "svg_path": {"type": "string"},
                 "title": {"type": "string"},
                 "show_axes": {"type": "boolean"},
+                "summary_path": {"type": "string"},
             }
         ),
     ),
@@ -503,6 +504,11 @@ class GeometerServer:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(svg, encoding="utf-8", newline="\n")
             payload["svg_path"] = str(path.resolve())
+        if args.get("summary_path"):
+            path = Path(args["summary_path"]).expanduser()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(summary, encoding="utf-8", newline="\n")
+            payload["summary_path"] = str(path.resolve())
         return payload
 
     # ---- JSON-RPC -------------------------------------------------------

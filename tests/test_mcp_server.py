@@ -1,6 +1,7 @@
 """Tests for the generated MCP tool surface and the server session."""
 
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -87,7 +88,12 @@ def test_snapshot_can_write_png_and_svg_files(tmp_path):
 
     snapshot = server.call_tool(
         "snapshot",
-        {"png_path": str(png_path), "svg_path": str(svg_path), "title": "Test figure"},
+        {
+            "png_path": str(png_path),
+            "svg_path": str(svg_path),
+            "title": "Test figure",
+            "summary_path": str(tmp_path / "out" / "summary.md"),
+        },
     )
 
     assert snapshot["png_path"] == str(png_path.resolve())
@@ -96,6 +102,7 @@ def test_snapshot_can_write_png_and_svg_files(tmp_path):
     assert "<svg" in svg_path.read_text(encoding="utf-8")
     assert "svg" not in snapshot  # still opt-in only
     assert "Test figure" in svg_path.read_text(encoding="utf-8")
+    assert Path(snapshot["summary_path"]).read_text(encoding="utf-8") == snapshot["summary"]
 
 
 def test_check_relation_meta_tool():

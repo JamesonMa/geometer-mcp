@@ -2,8 +2,8 @@
 
 ## 0.2.0 — 2026-12-14
 
-- `snapshot` accepts `png_path` and `svg_path` to write the picture to disk as
-  well as returning it, so clients that cannot show image blocks still deliver
+- `snapshot` accepts `png_path`, `svg_path` and `summary_path` to write the
+  picture and summary to disk as well as returning them, so clients that cannot show image blocks still deliver
   a file, and the teacher gets a picture to keep. `title` adds a caption.
 - `geometer-agents`: one cross-agent installer for Claude Code, Antigravity,
   opencode, Kimi Code, dsh, Codex, Gemini CLI and Cursor. It detects installed

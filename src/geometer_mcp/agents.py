@@ -464,8 +464,11 @@ def main(argv: list[str] | None = None) -> int:
     home = args.home.expanduser().resolve()
     repo = args.repo.expanduser().resolve()
 
-    if not (repo / "pyproject.toml").is_file():
-        print(f"error: not a Geometer checkout: {repo}", file=sys.stderr)
+    if not args.uninstall and not (repo / "pyproject.toml").is_file():
+        print(
+            f"error: not a Geometer checkout: {repo} (pass --repo pointing at the clone)",
+            file=sys.stderr,
+        )
         return 2
 
     hosts = None if args.hosts.strip() == "all" else [

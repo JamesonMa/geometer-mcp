@@ -28,6 +28,10 @@ true, or survives a deformation.
 - `png_path` saves the rendered worst-sample PNG to that path and echoes the
   absolute path as `png_path` in the response.
 
+To test several relations on the same figure, call `drag_test_many` with
+`exprs: [...]`; it returns one report per expression using the same `n`, `seed`
+and `ranges`, and attaches the counterexample PNG of the first failing relation.
+
 ## What comes back
 
 `total`, `valid`, `invalid`, `holds`, `fails`, `max_residual`, `min_margin`,

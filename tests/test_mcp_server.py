@@ -199,3 +199,31 @@ def test_drag_test_can_save_the_image_to_disk(tmp_path):
 
     assert report["png_path"] == str(target.resolve())
     assert target.read_bytes().startswith(PNG_MAGIC)
+
+
+def test_drag_test_many_returns_one_report_per_relation(tmp_path):
+    server = GeometerServer()
+    server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 3.0, "y": 4.0})
+    target = tmp_path / "worst.png"
+    report = server.call_tool(
+        "drag_test_many",
+        {
+            "exprs": ["dist(p0, p1) >= 0", "dist(p0, p1) == 3"],
+            "n": 5,
+            "png_path": str(target),
+        },
+    )
+
+    assert len(report["results"]) == 2
+    assert report["results"][0]["fails"] == 0
+    assert report["results"][1]["fails"] > 0
+    assert report["failing"] == 1
+    assert report["image_for"] == "dist(p0, p1) == 3"
+    assert report["png_path"] == str(target.resolve())
+    assert target.read_bytes().startswith(PNG_MAGIC)
+
+
+def test_drag_test_many_rejects_an_empty_list():
+    with pytest.raises(ValueError):
+        GeometerServer().call_tool("drag_test_many", {"exprs": []})

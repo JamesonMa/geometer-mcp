@@ -41,6 +41,7 @@ META_NAMES = {
     "check_for_updates",
     "check_relation",
     "drag_test",
+    "drag_test_many",
     "exact_check",
     "snapshot",
 }
@@ -155,6 +156,25 @@ META_TOOLS = [
         ),
     ),
     (
+        "drag_test_many",
+        (
+            "Run drag_test for several relations in one call. Returns one report per "
+            "expression and attaches the worst counterexample image when any fails."
+        ),
+        _schema(
+            {
+                "exprs": {"type": "array", "items": {"type": "string"}},
+                "n": {"type": "integer"},
+                "seed": {"type": "integer"},
+                "tol": {"type": "number"},
+                "ranges": {"type": "object"},
+                "exact": {"type": "boolean"},
+                "png_path": {"type": "string"},
+            },
+            ["exprs"],
+        ),
+    ),
+    (
         "snapshot",
         ("Render the figure to a PNG plus a text summary. Optional png_path/svg_path "
         "also write the picture to disk."),
@@ -266,6 +286,8 @@ class GeometerServer:
             return self._exact_check(args)
         if name == "drag_test":
             return self._drag_test(args)
+        if name == "drag_test_many":
+            return self._drag_test_many(args)
         if name == "snapshot":
             return self._snapshot(args)
         if name == "check_for_updates":
@@ -415,6 +437,43 @@ class GeometerServer:
             path.write_bytes(report.png)
             payload["png_path"] = str(path.resolve())
         return payload
+
+    def _drag_test_many(self, args) -> dict:
+        exprs = args.get("exprs")
+        if not isinstance(exprs, list) or not exprs or not all(
+            isinstance(expr, str) for expr in exprs
+        ):
+            raise ValueError("drag_test_many needs a non-empty 'exprs' list of strings")
+        shared = {
+            key: args[key]
+            for key in ("n", "seed", "tol", "ranges", "exact")
+            if key in args
+        }
+        results = []
+        image = None
+        image_for = None
+        for expr in exprs:
+            payload = self._drag_test({**shared, "expr": expr})
+            png = payload.pop("_image", None)
+            results.append(payload)
+            if image is None and payload["fails"] > 0:
+                image, image_for = png, expr
+        response = {
+            "results": results,
+            "seed": results[0]["seed"],
+            "tolerance": results[0]["tolerance"],
+            "failing": sum(1 for item in results if item["fails"] > 0),
+            "inconclusive": any(item["inconclusive"] for item in results),
+        }
+        if image is not None:
+            response["_image"] = image
+            response["image_for"] = image_for
+            if args.get("png_path"):
+                path = Path(args["png_path"]).expanduser()
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(image)
+                response["png_path"] = str(path.resolve())
+        return response
 
     def _check_for_updates(self) -> dict:
         from ..updates import check_for_updates

@@ -440,19 +440,7 @@ def pt_mittenpunkt(f, args):
 def pt_isogonal_conjugate(f, args):
     a, b, c = _triangle(args)
     p = _pt(args["p"].state)
-    la, lb, lc = geom.sides(a, b, c)
-    x, y, z = geom.barycentric_coords(p, a, b, c)
-    if min(abs(x), abs(y), abs(z)) <= geom.EPS:
-        raise DegenerateError("point lies on a sideline; its isogonal conjugate "
-                              "is at infinity")
-    return _point(
-        *geom.barycentric(
-            a,
-            b,
-            c,
-            (la * la / x, lb * lb / y, lc * lc / z),
-        )
-    )
+    return _point(*geom.isogonal_conjugate(a, b, c, p))
 
 
 def _angle_between(u, v):
@@ -527,3 +515,21 @@ def pt_orthopole(f, args):
     p = _pt(args["p"].state)
     q = _pt(args["q"].state)
     return _point(*geom.orthopole(a, b, c, p, q))
+
+
+@op(
+    "pt_isodynamic",
+    family="pt",
+    params=[("a", "ref"), ("b", "ref"), ("c", "ref"), ("which", "integer")],
+    returns="point",
+    doc="An isodynamic point of triangle abc: the isogonal conjugate of the "
+    "matching Fermat point. which=1 (default) is the first, which=2 the second.",
+    defaults={"which": 1},
+)
+def pt_isodynamic(f, args):
+    a, b, c = _triangle(args)
+    which = int(args.get("which", 1))
+    if which not in (1, 2):
+        raise ValueError("which must be 1 (first isodynamic point) or 2 (second)")
+    fermat_point = geom.fermat(a, b, c, which)
+    return _point(*geom.isogonal_conjugate(a, b, c, fermat_point))

@@ -304,6 +304,17 @@ def fermat(a, b, c, which=1):
     return intersect_lines(line_through(a, apex_bc), line_through(b, apex_ca))
 
 
+def isogonal_conjugate(a, b, c, p):
+    """The isogonal conjugate of p with respect to triangle abc."""
+    la, lb, lc = sides(a, b, c)
+    x, y, z = barycentric_coords(p, a, b, c)
+    if min(abs(x), abs(y), abs(z)) <= EPS:
+        raise DegenerateError(
+            "point lies on a sideline; its isogonal conjugate is at infinity"
+        )
+    return barycentric(a, b, c, (la * la / x, lb * lb / y, lc * lc / z))
+
+
 def harmonic_conjugate(a, b, c):
     """Point d on line abc with cross ratio (a, b; c, d) = -1."""
     d = sub(b, a)

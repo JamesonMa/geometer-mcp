@@ -45,6 +45,7 @@ EXTRAS = {
     "check_relation",
     "ci_semicircle",
     "pt_gergonne",
+    "pt_isodynamic",
     "pt_isogonal_conjugate",
     "pt_mittenpunkt",
     "pt_move",

@@ -18,8 +18,8 @@ Build the figure first, then measure or drag. Keep labels short and unique.
 - Medial/orthic/intouch/excentral/pedal triangles: `pg_medial`,
   `pg_orthic`, `pg_intouch`, `pg_excentral`, `pg_pedal`.
 - Classical points: `pt_gergonne`, `pt_nagel`, `pt_mittenpunkt`, `pt_spieker`,
-  `pt_symmedian`, `pt_isogonal_conjugate`, `pt_fermat`, and the Brocard points
-  `pt_brocard(which=1|2)`.
+  `pt_symmedian`, `pt_isogonal_conjugate`, `pt_fermat`, the isodynamic points
+  `pt_isodynamic(which=1|2)`, and the Brocard points `pt_brocard(which=1|2)`.
 - Centres of similitude of two circles: `pt_similitude_center(c1, c2)` (external
   by default) and with `internal=true` for the internal centre.
 

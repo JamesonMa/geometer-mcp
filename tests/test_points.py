@@ -395,3 +395,20 @@ def test_orthopole_is_concurrent_on_all_three_perpendiculars():
 
     with pytest.raises(DegenerateError):
         f.call("pt_orthopole", {"a": A, "b": B, "c": C, "p": P, "q": P})
+
+
+def test_isodynamic_points_lie_on_the_brocard_axis():
+    f = Figure()
+    A = f.call("pt_free", {"x": 0.0, "y": 0.0})
+    B = f.call("pt_free", {"x": 5.0, "y": 0.0})
+    C = f.call("pt_free", {"x": 1.0, "y": 4.0})
+    O = f.call("pt_circumcenter", {"a": A, "b": B, "c": C})
+    K = f.call("pt_symmedian", {"a": A, "b": B, "c": C})
+
+    for which in (1, 2):
+        point = f.call("pt_isodynamic", {"a": A, "b": B, "c": C, "which": which})
+        check = f.call("pr_collinear", {"a": O, "b": K, "c": point})
+        assert check.state["holds"] is True
+
+    with pytest.raises(ValueError):
+        f.call("pt_isodynamic", {"a": A, "b": B, "c": C, "which": 3})

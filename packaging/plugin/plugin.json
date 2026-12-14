@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "geometer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A dynamic-geometry scratchpad: construct figures, measure them, drag-test conjectures, and see the picture.",
   "author": {
     "name": "Geometer MCP contributors"

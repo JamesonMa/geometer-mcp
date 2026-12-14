@@ -25,6 +25,8 @@ It returns an image block (PNG) and a text block with a markdown summary.
 - The **PNG** is for the chat. Attach it and refer to labels explicitly
   (“the red point P on arc BC”).
 - The **SVG** is for the teacher to save or print; include it only when asked.
+- Add `"png_path"` and/or `"svg_path"` to save the picture straight to disk;
+  the response echoes the absolute paths written. Use paths the teacher gave you.
 - The **summary** lists every object id, kind, label and coordinates. Use it to
   quote exact values, not rounded guesses.
 

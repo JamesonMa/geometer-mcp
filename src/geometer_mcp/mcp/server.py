@@ -11,6 +11,7 @@ import base64
 import json
 import re
 import sys
+from pathlib import Path
 
 from ..core import Figure, Obj
 from ..errors import GeometerError, UnknownOpError
@@ -24,7 +25,7 @@ SUPPORTED_PROTOCOL_VERSIONS = (
 )
 PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[-1]
 SERVER_NAME = "geometer-mcp"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.2.0"
 
 META_NAMES = {
     "batch",
@@ -137,13 +138,16 @@ META_TOOLS = [
     ),
     (
         "snapshot",
-        "Render the figure to a PNG plus a text summary.",
+        ("Render the figure to a PNG plus a text summary. Optional png_path/svg_path "
+        "also write the picture to disk."),
         _schema(
             {
                 "labels": {"type": "boolean"},
                 "measurements": {"type": "array", "items": {"type": "string"}},
                 "size": {"type": "array", "items": {"type": "integer"}},
                 "include_svg": {"type": "boolean"},
+                "png_path": {"type": "string"},
+                "svg_path": {"type": "string"},
             }
         ),
     ),
@@ -379,6 +383,16 @@ class GeometerServer:
         payload = {"summary": summary, "_image": png}
         if args.get("include_svg"):
             payload["svg"] = svg
+        if args.get("png_path"):
+            path = Path(args["png_path"]).expanduser()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(png)
+            payload["png_path"] = str(path.resolve())
+        if args.get("svg_path"):
+            path = Path(args["svg_path"]).expanduser()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(svg, encoding="utf-8", newline="\n")
+            payload["svg_path"] = str(path.resolve())
         return payload
 
     # ---- JSON-RPC -------------------------------------------------------
@@ -489,8 +503,21 @@ def run_stdio(server: GeometerServer, instream=None, outstream=None) -> None:
             outstream.flush()
 
 
+USAGE = (
+    "usage: geometer-mcp [--version] [--help]\n\n"
+    "Serve Geometer over MCP on stdio (newline-delimited JSON-RPC)."
+)
+
+
 def main() -> None:
     import os
 
+    argv = sys.argv[1:]
+    if "--version" in argv or "-V" in argv:
+        print(f"{SERVER_NAME} {SERVER_VERSION}")
+        return
+    if "--help" in argv or "-h" in argv:
+        print(USAGE)
+        return
     compact = os.environ.get("GEOMETER_COMPACT") == "1"
     run_stdio(GeometerServer(compact=compact))

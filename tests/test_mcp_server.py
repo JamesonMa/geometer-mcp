@@ -1,5 +1,7 @@
 """Tests for the generated MCP tool surface and the server session."""
 
+import sys
+
 import pytest
 
 from geometer_mcp.errors import UnknownOpError
@@ -76,6 +78,24 @@ def test_snapshot_returns_a_png_and_a_summary():
     assert "A" in snapshot["summary"]
 
 
+def test_snapshot_can_write_png_and_svg_files(tmp_path):
+    server = GeometerServer()
+    server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
+    server.call_tool("pt_free", {"x": 4.0, "y": 0.0})
+    png_path = tmp_path / "out" / "figure.png"
+    svg_path = tmp_path / "out" / "figure.svg"
+
+    snapshot = server.call_tool(
+        "snapshot", {"png_path": str(png_path), "svg_path": str(svg_path)}
+    )
+
+    assert snapshot["png_path"] == str(png_path.resolve())
+    assert snapshot["svg_path"] == str(svg_path.resolve())
+    assert png_path.read_bytes() == snapshot["_image"]
+    assert "<svg" in svg_path.read_text(encoding="utf-8")
+    assert "svg" not in snapshot  # still opt-in only
+
+
 def test_check_relation_meta_tool():
     server = GeometerServer()
     server.call_tool("pt_free", {"x": 0.0, "y": 0.0})
@@ -128,3 +148,16 @@ def test_an_unknown_tool_is_an_error():
     server = GeometerServer()
     with pytest.raises(UnknownOpError):
         server.call_tool("no_such_tool", {})
+
+
+def test_cli_version_and_help_flags(monkeypatch, capsys):
+    from geometer_mcp import __version__
+    from geometer_mcp.mcp import server as server_module
+
+    monkeypatch.setattr(sys, "argv", ["geometer-mcp", "--version"])
+    server_module.main()
+    assert capsys.readouterr().out.strip() == f"geometer-mcp {__version__}"
+
+    monkeypatch.setattr(sys, "argv", ["geometer-mcp", "--help"])
+    server_module.main()
+    assert "usage: geometer-mcp" in capsys.readouterr().out

@@ -192,6 +192,54 @@ Servers). If you prefer to edit that file yourself, add:
 
 ---
 
+# Every other agent
+
+One installer detects the agents on the machine, installs the server once, and
+writes each agent's MCP entry and skills:
+
+```powershell
+python -m pip install -e .
+python packaging\install_agents.py --dry-run   # show what would change
+python packaging\install_agents.py             # configure every detected agent
+```
+
+On macOS/Linux use `python packaging/install_agents.py`. After installing the
+package, `geometer-agents` is the same command.
+
+| Agent | Config written | Skills copied to |
+|---|---|---|
+| Claude Code | `~/.claude.json` (`mcpServers`) | `~/.claude/skills` |
+| Antigravity | `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` |
+| opencode | `~/.config/opencode/opencode.json` (`mcp`) | `~/.config/opencode/skills` |
+| Kimi Code | `~/.kimi-code/mcp.json` | `~/.kimi-code/skills` |
+| dsh | `~/.dsh/.mcp.json` | `~/.claude/skills` (Claude Code roots) |
+| Codex | `~/.codex/config.toml` (`[mcp_servers.geometer]`) | `~/.codex/skills` |
+| Gemini CLI | `~/.gemini/settings.json` | `~/.agents/skills` |
+| Cursor | `~/.cursor/mcp.json` | `~/.cursor/skills` |
+
+Every config is backed up to `<file>.bak` before writing, and other MCP servers
+are preserved. Useful flags: `--hosts kimi,opencode` to choose, `--command` to
+point at an existing server binary, `--no-install` to skip the install,
+`--no-skills` to write only MCP entries.
+
+If your client is not listed, any MCP client accepts the same stdio server:
+
+```json
+{
+  "mcpServers": {
+    "geometer": {
+      "command": "C:\\path\\to\\geometer-mcp.exe",
+      "args": []
+    }
+  }
+}
+```
+
+Copy the five folders under `skills/` into that client's skills directory if it
+supports `SKILL.md` skills.
+
+---
+
 # For your ChatGPT
 
 You are the assistant setting this up for a geometry teacher. Read this whole

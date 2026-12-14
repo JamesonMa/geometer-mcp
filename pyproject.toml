@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geometer-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Headless dynamic-geometry scratchpad MCP server"
 readme = "README.md"
 license = { text = "MIT" }
@@ -41,6 +41,7 @@ Issues = "https://github.com/JamesonMa/geometer-mcp/issues"
 
 [project.scripts]
 geometer-mcp = "geometer_mcp.mcp.server:main"
+geometer-agents = "geometer_mcp.agents:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

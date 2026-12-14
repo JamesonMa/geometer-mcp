@@ -61,7 +61,7 @@ def test_the_expected_catalog_has_144_names():
 def test_the_package_version_matches_the_release():
     import geometer_mcp
 
-    assert geometer_mcp.__version__ == "0.1.0"
+    assert geometer_mcp.__version__ == "0.2.0"
 
 
 def test_every_expected_operation_is_registered():

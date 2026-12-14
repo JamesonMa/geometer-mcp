@@ -7,7 +7,7 @@
       "name": "geometer",
       "source": "./",
       "description": "Construct, measure, drag-test and render geometry figures.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "author": { "name": "JamesonMa" }
     }
   ]

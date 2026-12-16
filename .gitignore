@@ -8,3 +8,4 @@ dist/
 .venv/
 .claude/settings.local.json
 .superpowers/
+CLAUDE.md

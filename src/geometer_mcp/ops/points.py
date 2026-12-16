@@ -54,7 +54,10 @@ def pt_on_line(f, args):
 )
 def pt_on_segment(f, args):
     seg = args["seg"].state
-    return _point(*geom.lerp(seg["a"], seg["b"], float(args["t"])))
+    t = float(args["t"])
+    if t < -geom.EPS or t > 1.0 + geom.EPS:
+        raise DegenerateError("segment parameter t must be between 0 and 1")
+    return _point(*geom.lerp(seg["a"], seg["b"], t))
 
 
 @op(
@@ -67,7 +70,10 @@ def pt_on_segment(f, args):
 )
 def pt_on_ray(f, args):
     ray = args["ray"].state
-    return _point(*geom.lerp(ray["a"], ray["b"], float(args["t"])))
+    t = float(args["t"])
+    if t < -geom.EPS:
+        raise DegenerateError("ray parameter t must be non-negative")
+    return _point(*geom.lerp(ray["a"], ray["b"], t))
 
 
 @op(
@@ -92,8 +98,10 @@ def pt_on_circle(f, args):
 )
 def pt_on_arc(f, args):
     arc = args["arc"].state
-    angle = arc["start"] + float(args["t"]) * (arc["end"] - arc["start"])
-    return _point(*geom.point_at_angle(arc["center"], arc["r"], angle))
+    t = float(args["t"])
+    if t < -geom.EPS or t > 1.0 + geom.EPS:
+        raise DegenerateError("arc parameter t must be between 0 and 1")
+    return _point(*geom.arc_point(arc, t))
 
 
 @op(
@@ -105,8 +113,7 @@ def pt_on_arc(f, args):
 )
 def pt_arc_midpoint(f, args):
     arc = args["arc"].state
-    angle = (arc["start"] + arc["end"]) / 2
-    return _point(*geom.point_at_angle(arc["center"], arc["r"], angle))
+    return _point(*geom.arc_point(arc, 0.5))
 
 
 @op(
@@ -131,6 +138,8 @@ def pt_midpoint(f, args):
 )
 def pt_move(f, args):
     target = args["p"]
+    if target.op != "pt_free":
+        raise DegenerateError("pt_move can only move a free point")
     f.set_params(target.id, {"x": float(args["x"]), "y": float(args["y"])})
     return target
 
@@ -311,7 +320,7 @@ def pt_harmonic_conjugate(f, args):
     defaults={"which": 1},
 )
 def pt_fermat(f, args):
-    a, b, c = (_pt(args[k].state) for k in ("a", "b", "c"))
+    a, b, c = _triangle(args)
     return _point(*geom.fermat(a, b, c, int(args.get("which", 1))))
 
 
@@ -328,11 +337,19 @@ def pt_random_on(f, args):
     obj = args["obj"]
     rng = random.Random(int(args.get("seed", 0)))
     state = obj.state
+    if "center" in state and "r" in state and "start" in state and "end" in state:
+        return _point(*geom.arc_point(state, rng.uniform(0.0, 1.0)))
     if "center" in state and "r" in state:
         angle = rng.uniform(0.0, 360.0)
         return _point(*geom.point_at_angle(state["center"], state["r"], angle))
     if "a" in state and "b" in state:
-        t = rng.uniform(-1.0, 2.0)
+        if obj.kind == "segment":
+            lo, hi = 0.0, 1.0
+        elif obj.kind == "ray":
+            lo, hi = 0.0, 2.0
+        else:
+            lo, hi = -1.0, 2.0
+        t = rng.uniform(lo, hi)
         return _point(*geom.lerp(state["a"], state["b"], t))
     raise DegenerateError(f"cannot pick a random point on a {obj.kind}")
 
@@ -342,6 +359,7 @@ def pt_random_on(f, args):
 
 def _triangle(args):
     a, b, c = (_pt(args[k].state) for k in ("a", "b", "c"))
+    geom.require_triangle(a, b, c)
     return a, b, c
 
 

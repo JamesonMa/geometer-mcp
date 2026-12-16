@@ -79,7 +79,7 @@ def test_undo_stack_capped():
     f = Figure()
     for i in range(105):
         f.call("pt_free", {"x": float(i), "y": 0.0})
-    assert len(f._undo) <= 100
+    assert len(f._undo) == 100
 
 
 def test_new_mutation_clears_redo():

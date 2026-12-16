@@ -6,6 +6,7 @@ Line state: ``{"a": (x, y), "b": (x, y)}`` — two defining points.
 from __future__ import annotations
 
 from .. import geom
+from ..errors import DegenerateError
 from ..registry import op
 
 
@@ -153,7 +154,11 @@ def ln_radical_axis(f, args):
 )
 def ln_centers(f, args):
     c1, c2 = args["c1"].state, args["c2"].state
-    return _line(c1["center"], c2["center"])
+    a, b = c1["center"], c2["center"]
+    scale = max(float(c1["r"]), float(c2["r"]), geom.dist(a, b), 1e-300)
+    if geom.dist(a, b) <= geom.REL_EPS * scale:
+        raise DegenerateError("concentric circles have no line of centres")
+    return _line(a, b)
 
 
 @op(

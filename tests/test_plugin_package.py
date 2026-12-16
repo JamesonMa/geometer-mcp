@@ -40,14 +40,68 @@ def test_the_codex_compatibility_manifest_points_at_skills_and_mcp():
         (PLUGIN / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8")
     )
     assert manifest["name"] == "geometer"
+    assert manifest["version"] == pyproject_version()
     assert manifest["skills"] == "./skills/"
     assert manifest["mcpServers"] == "./mcp.json"
     assert manifest["interface"]["category"] == "Education & Research"
 
 
+def _read_frontmatter(path: Path) -> tuple[dict[str, str], str]:
+    """Parse the small YAML subset used by SKILL.md without a YAML dependency."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines and lines[0] == "---", f"{path} has no frontmatter"
+    try:
+        end = lines.index("---", 1)
+    except ValueError as exc:
+        raise AssertionError(f"{path} has no closing frontmatter delimiter") from exc
+    fields: dict[str, str] = {}
+    for line in lines[1:end]:
+        if not line.strip():
+            continue
+        assert not line[:1].isspace(), f"{path}: indented frontmatter line {line!r}"
+        key, sep, raw = line.partition(":")
+        assert sep and key and key == key.strip(), f"{path}: bad frontmatter line {line!r}"
+        value = raw.strip()
+        assert value, f"{path}: empty value for {key}"
+        if value.startswith('"'):
+            assert value.endswith('"') and len(value) >= 2, f"{path}: unterminated quote"
+            parsed = json.loads(value)
+        elif value.startswith("'"):
+            assert value.endswith("'") and len(value) >= 2, f"{path}: unterminated quote"
+            parsed = value[1:-1].replace("''", "'")
+        else:
+            # Plain scalars cannot contain ': ' (mapping) or ' #' (comment).
+            assert ": " not in value, f"{path}: unquoted ': ' in {key}"
+            assert " #" not in value, f"{path}: unquoted ' #' in {key}"
+            assert not value.startswith(
+                ("- ", "? ", "&", "*", "!", "|", ">", "[", "{")
+            ), f"{path}: plain scalar starts with a YAML indicator in {key}"
+            parsed = value
+        assert key not in fields, f"{path}: duplicate frontmatter key {key}"
+        fields[key] = parsed
+    return fields, "\n".join(lines[end + 1 :])
+
+
+def test_every_skill_frontmatter_is_valid_yaml():
+    skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
+    assert {path.parent.name for path in skills} == {
+        "construct",
+        "drag-test",
+        "geometer",
+        "get-started",
+        "show-figure",
+    }
+    for path in skills:
+        fields, body = _read_frontmatter(path)
+        assert fields["name"] == path.parent.name
+        assert fields["description"].strip()
+        assert len(fields["description"]) <= 1024
+        assert body.strip()
+
+
 def test_every_skill_has_frontmatter_and_content():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) >= 4
+    assert len(skills) == 5
     for path in skills:
         text = path.read_text(encoding="utf-8")
         assert text.startswith("---\n"), f"{path} has no frontmatter"

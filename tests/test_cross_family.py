@@ -240,11 +240,13 @@ def test_the_minor_and_major_arcs_join_up(rng):
         minor = f.call("arc_minor", {"circle": circle, "a": ia, "b": ib})
         major = f.call("arc_major", {"circle": circle, "a": ia, "b": ib})
         ms, Mj = f.objs[minor.id].state, f.objs[major.id].state
-        assert (ms["end"] - ms["start"]) + (Mj["end"] - Mj["start"]) == pytest.approx(
-            360.0, abs=1e-7
-        )
-        # the minor arc is the shorter one
-        assert min(abs(ms["end"] - ms["start"]), 360 - abs(ms["end"] - ms["start"])) <= 180 + 1e-7
+        minor_span = ms["end"] - ms["start"]
+        major_span = Mj["end"] - Mj["start"]
+        assert minor_span + major_span == pytest.approx(360.0, abs=1e-7)
+        # the minor arc is the shorter one, and at most a semicircle
+        assert 0.0 < minor_span <= 180.0 + 1e-7
+        assert major_span >= 180.0 - 1e-7
+        assert minor_span <= major_span + 1e-7
 
 
 def test_an_excircle_touches_the_side_it_is_opposite(rng):

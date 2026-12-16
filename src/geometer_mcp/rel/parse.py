@@ -51,7 +51,7 @@ ALL_FUNCTIONS = {**FUNCTIONS, **PREDICATES}
 TOKEN_RE = re.compile(
     r"""
     \s*(?:
-        (?P<number>\d+\.\d*|\.\d+|\d+)
+        (?P<number>(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?)
       | (?P<name>[A-Za-z_][A-Za-z0-9_]*)
       | (?P<op>==|<=|>=|!=|[+\-*/^()<>,])
     )

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from . import geom
 from .core import Figure
 from .errors import GeometerError
-from .rel.evaluate import evaluate_detailed
+from .rel.evaluate import RelationError, evaluate_detailed
 from .rel.parse import parse
 
 # Operations whose stored scalars are free parameters the drag may vary.
@@ -135,14 +135,22 @@ def _patched(figure_json: dict, values: dict[tuple[str, str], float]) -> Figure:
     return Figure.from_json(data)
 
 
-def _classify(result, tolerance: float):
-    """Turn an evaluation into (holds, residual, margin)."""
+def _classify(result, tolerance: float, scale: float):
+    """Turn an evaluation into (holds, residual, margin).
+
+    Comparison and predicate expressions were already decided in
+    ``evaluate_detailed`` with ``tolerance``. A bare numeric residual is
+    compared relative to ``scale`` (the figure's bounding-box diagonal).
+    """
     if isinstance(result.value, bool):
         return result.value, -result.margin, result.margin
-    if not isinstance(result.value, (int, float)):
+    if not isinstance(result.value, (int, float)) or isinstance(
+        result.value, float
+    ) and not math.isfinite(result.value):
         raise GeometerError("the expression does not produce a number or relation")
     residual = float(result.value)
-    return abs(residual) <= tolerance, residual, -abs(residual)
+    threshold = tolerance * max(float(scale), 1e-300)
+    return abs(residual) <= threshold, residual, -abs(residual)
 
 
 def _render(values: dict[tuple[str, str], float], figure_json: dict, fallback: Figure):
@@ -172,8 +180,17 @@ def drag_test(
     # A malformed expression is a caller error, not a failed sample. Evaluating
     # once up front also resolves every reference, so an unknown label raises
     # here instead of silently poisoning the sample denominator.
+    tol = float(tol)
+    if not math.isfinite(tol) or tol < 0:
+        raise ValueError("tol must be a finite non-negative number")
     node = parse(expr)
-    evaluate_detailed(node, figure)
+    initial = evaluate_detailed(node, figure, tolerance=tol)
+    if not isinstance(initial.value, (bool, int, float)):
+        raise RelationError(
+            "the expression does not produce a number or relation"
+        )
+    if isinstance(initial.value, float) and not math.isfinite(initial.value):
+        raise RelationError("the expression produced a non-finite value")
     overrides = dict(ranges or {})
     figure_json = figure.to_json()
     scale = _figure_scale(figure)
@@ -208,8 +225,8 @@ def drag_test(
     for sample in samples:
         try:
             candidate = _patched(figure_json, sample)
-            result = evaluate_detailed(node, candidate)
-            satisfied, residual, margin = _classify(result, tol)
+            result = evaluate_detailed(node, candidate, tolerance=tol)
+            satisfied, residual, margin = _classify(result, tol, scale)
         except (GeometerError, ArithmeticError, ValueError, TypeError):
             invalid += 1
             continue

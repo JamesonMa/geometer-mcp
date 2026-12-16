@@ -30,9 +30,10 @@ prose when the figure can be built.
 
 ## First move for a textbook problem
 
-If the problem names a classic configuration, check the fixtures first:
-`build_pentagon()` and `build_triangle_10_14_12()` are ready-made and tested.
-Otherwise construct it from points.
+If the problem names a classic configuration, look for a recipe in the
+`construct` skill, or build it directly from points with `pt_free` and the
+derived-point tools after calling `catalog`. Construct the named objects and
+label them as the problem does; do not guess tool names.
 
 ## What “valid” and “invalid” mean
 
@@ -43,9 +44,12 @@ than half the samples are valid, the answer is **inconclusive**.
 
 ## Updates
 
-If the teacher asks whether Geometer is up to date, call `check_for_updates`.
-If `update_available` is true, tell him to close ChatGPT, double-click
-**Update Geometer.bat**, and reopen ChatGPT.
+If the user asks whether Geometer is up to date, call `check_for_updates`.
+If `update_available` is true, report the current and latest version and use
+the response's `release_url` and `download_url` to explain how to update. If
+this is the Windows ChatGPT desktop plugin, close ChatGPT, double-click
+**Update Geometer.bat**, and reopen ChatGPT; on other hosts, point the user to
+the latest release page or the host's plugin/skill update command.
 
 ## When a step fails
 

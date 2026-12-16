@@ -83,7 +83,7 @@ def ms_angle(f, args):
 def ms_angle_lines(f, args):
     d1 = geom.unit(geom.sub(args["l1"].state["b"], args["l1"].state["a"]))
     d2 = geom.unit(geom.sub(args["l2"].state["b"], args["l2"].state["a"]))
-    cosine = max(-1.0, min(1.0, geom.dot(d1, d2)))
+    cosine = max(-1.0, min(1.0, abs(geom.dot(d1, d2))))
     return _number(math.degrees(math.acos(cosine)), kind="angle")
 
 
@@ -96,7 +96,7 @@ def ms_angle_lines(f, args):
 )
 def ms_arc_measure(f, args):
     st = args["arc"].state
-    return _number(abs(st["end"] - st["start"]), kind="angle")
+    return _number(geom.arc_sweep_deg(st), kind="angle")
 
 
 @op(
@@ -109,7 +109,7 @@ def ms_arc_measure(f, args):
 )
 def ms_arc_length(f, args):
     st = args["arc"].state
-    sweep = abs(float(st["end"]) - float(st["start"]))
+    sweep = geom.arc_sweep_deg(st)
     return _number(float(st["r"]) * math.radians(sweep))
 
 
@@ -234,6 +234,8 @@ def ms_ratio(f, args):
 )
 def ms_cross_ratio(f, args):
     a, b, c, d = (_pt(args[k].state) for k in ("a", "b", "c", "d"))
+    if geom.dist(a, b) <= geom.EPS:
+        raise DegenerateError("the cross ratio is undefined for coincident points")
     bc = geom.dist(b, c)
     bd = geom.dist(b, d)
     if bc <= geom.EPS or bd <= geom.EPS:

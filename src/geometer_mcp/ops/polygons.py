@@ -53,6 +53,8 @@ def pg_regular(f, args):
     if n < 3:
         raise DegenerateError("a polygon needs at least three vertices")
     r = geom.dist(centre, vertex)
+    if r <= geom.EPS:
+        raise DegenerateError("a regular polygon needs a positive radius")
     a0 = geom.angle_of(vertex, centre)
     pts = []
     for i in range(n):

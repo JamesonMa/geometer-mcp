@@ -51,7 +51,10 @@ def _collect_points(figure: Figure) -> list[tuple[float, float]]:
     pts: list[tuple[float, float]] = []
     for obj in figure.objs.values():
         st = obj.state
-        if "x" in st and "y" in st:
+        if "x" in st and "y" in st and "a" in st and "b" in st:
+            pts.append(tuple(st["a"]))
+            pts.append(tuple(st["b"]))
+        elif "x" in st and "y" in st:
             pts.append((st["x"], st["y"]))
         elif "a" in st and "b" in st:
             pts.append(tuple(st["a"]))
@@ -124,6 +127,25 @@ def _annotate_label(ax, text, x, y):
 def _draw_object(ax, obj, bounds, labels: bool):
     st = obj.state
     kind = obj.kind
+
+    if "x" in st and "y" in st and "a" in st and "b" in st:
+        a = tuple(st["a"])
+        b = tuple(st["b"])
+        ax.add_patch(
+            FancyArrow(
+                a[0],
+                a[1],
+                b[0] - a[0],
+                b[1] - a[1],
+                width=0.015,
+                length_includes_head=True,
+                color=VECTOR_COLOR,
+                zorder=2,
+            )
+        )
+        if labels and obj.label:
+            _annotate_label(ax, obj.label, (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+        return
 
     if "x" in st and "y" in st:
         ax.plot(
@@ -327,13 +349,16 @@ def _summary(figure: Figure, measurements) -> str:
         for spec in measurements:
             try:
                 value = evaluate(parse(spec), figure)
+                if isinstance(value, bool):
+                    lines.append(f"- `{spec}`: {value}")
+                elif isinstance(value, (int, float)):
+                    lines.append(f"- `{spec}`: {value:.12g}")
+                else:
+                    raise TypeError(
+                        "expression did not evaluate to a number or a relation"
+                    )
             except Exception as exc:  # noqa: BLE001 - a bad expression is reported, not fatal
                 lines.append(f"- `{spec}`: error: {exc}")
-                continue
-            if isinstance(value, bool):
-                lines.append(f"- `{spec}`: {value}")
-            else:
-                lines.append(f"- `{spec}`: {value:.12g}")
 
     return "\n".join(lines)
 

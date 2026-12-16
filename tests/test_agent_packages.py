@@ -121,3 +121,103 @@ def test_skill_names_match_their_folders():
             if line.startswith("name:")
         )
         assert name == path.parent.name, f"{path}: name {name!r} != folder {path.parent.name!r}"
+
+
+def _run_antigravity_installer(*args, cwd=None):
+    return subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-File",
+            str(ROOT / "packaging" / "install_antigravity.ps1"),
+            "-RepoPath",
+            str(ROOT),
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        cwd=cwd,
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="installer is PowerShell")
+def test_antigravity_installer_preserves_existing_backup(tmp_path):
+    config = tmp_path / "mcp_config.json"
+    original = json.dumps({"mcpServers": {"other": {"command": "other.exe"}}})
+    config.write_text(original, encoding="utf-8")
+
+    for _ in range(2):
+        result = _run_antigravity_installer(
+            "-ConfigPath",
+            str(config),
+            "-CommandPath",
+            r"C:\fake path\geometer-mcp.exe",
+            "-SkipInstall",
+        )
+        assert result.returncode == 0, result.stderr
+
+    backup = config.with_name("mcp_config.json.bak")
+    assert json.loads(backup.read_text(encoding="utf-8")) == json.loads(original)
+    data = json.loads(config.read_text(encoding="utf-8-sig"))
+    assert "geometer" in data["mcpServers"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="installer is PowerShell")
+def test_antigravity_installer_rejects_non_object_mcp_servers(tmp_path):
+    config = tmp_path / "mcp_config.json"
+    original = '{"mcpServers": "oops"}'
+    config.write_text(original, encoding="utf-8")
+
+    result = _run_antigravity_installer(
+        "-ConfigPath",
+        str(config),
+        "-CommandPath",
+        r"C:\fake path\geometer-mcp.exe",
+        "-SkipInstall",
+    )
+
+    assert result.returncode != 0
+    assert "non-object mcpServers" in (result.stdout + result.stderr)
+    assert config.read_text(encoding="utf-8") == original
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="installer is PowerShell")
+def test_antigravity_installer_rejects_non_object_root(tmp_path):
+    config = tmp_path / "mcp_config.json"
+    config.write_text("[]", encoding="utf-8")
+
+    result = _run_antigravity_installer(
+        "-ConfigPath",
+        str(config),
+        "-CommandPath",
+        r"C:\fake path\geometer-mcp.exe",
+        "-SkipInstall",
+    )
+
+    assert result.returncode != 0
+    assert "not a JSON object" in (result.stdout + result.stderr)
+    assert config.read_text(encoding="utf-8") == "[]"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="installer is PowerShell")
+def test_antigravity_installer_resolves_relative_paths(tmp_path):
+    exe = tmp_path / "bin" / "geometer-mcp.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"fake")
+
+    result = _run_antigravity_installer(
+        "-ConfigPath",
+        "mcp_config.json",
+        "-CommandPath",
+        r"bin\geometer-mcp.exe",
+        "-SkipInstall",
+        cwd=tmp_path,
+    )
+
+    assert result.returncode == 0, result.stderr
+    config = tmp_path / "mcp_config.json"
+    assert config.is_file()
+    data = json.loads(config.read_text(encoding="utf-8"))
+    assert Path(data["mcpServers"]["geometer"]["command"]) == exe.resolve()

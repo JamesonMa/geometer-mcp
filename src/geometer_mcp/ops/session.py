@@ -1,4 +1,5 @@
 from ..core import Figure
+from ..errors import DegenerateError
 from ..registry import op
 
 
@@ -43,10 +44,16 @@ def fig_redo(f: Figure) -> None:
     action=True,
 )
 def fig_range(f, args):
+    from ..drag import PARAMETER_AXES
+
     target = args["ref"]
+    if target.op not in PARAMETER_AXES:
+        raise DegenerateError(
+            "fig_range needs a free or constrained point parameter"
+        )
     lo, hi = float(args["lo"]), float(args["hi"])
     # A free point has two independent axes; a scalar parameter has one.
-    if "x" in target.params and "y" in target.params:
+    if target.op == "pt_free":
         interval = {"x": [lo, hi], "y": [lo, hi]}
     else:
         interval = [lo, hi]

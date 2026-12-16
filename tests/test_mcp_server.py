@@ -7,7 +7,7 @@ import pytest
 
 from geometer_mcp.errors import UnknownOpError
 from geometer_mcp.fixtures import build_pentagon
-from geometer_mcp.mcp.server import GeometerServer
+from geometer_mcp.mcp.server import META_NAMES, GeometerServer
 from geometer_mcp.registry import REGISTRY
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -17,7 +17,8 @@ def test_every_registry_op_has_a_tool_with_a_schema():
     server = GeometerServer()
     tools = {tool["name"]: tool for tool in server.list_tools()}
 
-    assert len(tools) >= 145
+    assert set(tools) == set(REGISTRY) | META_NAMES
+    assert len(tools) == len(REGISTRY) + len(META_NAMES) - 1
     for name in REGISTRY:
         assert name in tools, f"missing tool for {name}"
     for tool in tools.values():

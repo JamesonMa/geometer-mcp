@@ -119,7 +119,8 @@ Geometer is a Claude Code plugin: the MCP server and all five skills install
 together.
 
 Requirements: Claude Code 2.1+, Python 3.11+, and
-[`uv`](https://docs.astral.sh/uv/) (recommended).
+[`uv`](https://docs.astral.sh/uv/) (required for the `/plugin install` path;
+users without `uv` can use the manual install below instead).
 
 ```text
 /plugin marketplace add JamesonMa/geometer-mcp
@@ -148,6 +149,7 @@ claude mcp add geometer -- geometer-mcp
 Copy the skills if you are not using the plugin:
 
 ```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\skills" | Out-Null
 Copy-Item -Recurse skills\* "$env:USERPROFILE\.claude\skills\"
 ```
 
@@ -162,6 +164,8 @@ Two steps: the plugin supplies the skills, the installer registers the MCP
 server.
 
 ```powershell
+git clone https://github.com/JamesonMa/geometer-mcp
+cd geometer-mcp
 agy plugin install https://github.com/JamesonMa/geometer-mcp
 powershell -ExecutionPolicy Bypass -File packaging\install_antigravity.ps1
 ```
@@ -170,9 +174,9 @@ The installer uses `uv tool install` when `uv` is available, otherwise a local
 virtual environment under `%LOCALAPPDATA%\Geometer`. It writes an absolute
 command path into `%USERPROFILE%\.gemini\config\mcp_config.json` (falling back
 to the older `.gemini\antigravity\mcp_config.json` when that file exists),
-backs up the previous file to `mcp_config.json.bak`, and leaves every other
-server untouched. Antigravity does not inherit the Windows `PATH`, which is why
-the path must be absolute.
+backs up the previous file to `mcp_config.json.bak` (an existing backup is
+preserved), and leaves every other server untouched. Antigravity does not
+inherit the Windows `PATH`, which is why the path must be absolute.
 
 Confirm the server in Antigravity under **Settings → Customizations → Open MCP
 Config** (older builds: the agent panel's `...` menu → MCP Servers → Manage MCP
@@ -212,19 +216,25 @@ package, `geometer-agents` is the same command.
 | Antigravity | `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` |
 | opencode | `~/.config/opencode/opencode.json` (`mcp`) | `~/.config/opencode/skills` |
 | Kimi Code | `~/.kimi-code/mcp.json` | `~/.kimi-code/skills` |
-| dsh | `~/.dsh/.mcp.json` | `~/.claude/skills` (Claude Code roots) |
+| dsh | `~/.dsh/.mcp.json` | `~/.dsh/skills` |
 | Codex | `~/.codex/config.toml` (`[mcp_servers.geometer]`) | `~/.codex/skills` |
 | Gemini CLI | `~/.gemini/settings.json` | `~/.agents/skills` |
 | Cursor | `~/.cursor/mcp.json` | `~/.cursor/skills` |
 
-Every config is backed up to `<file>.bak` before writing, and other MCP servers
-are preserved. Useful flags: `--hosts kimi,opencode` to choose, `--command` to
-point at an existing server binary, `--no-install` to skip the install,
-`--no-skills` to write only MCP entries. To remove the geometer entries and the
-five copied skill folders again, run `geometer-agents --uninstall` (add
-`--dry-run` to preview); other servers and skills stay untouched. Run
-`geometer-agents --status` to see, read-only, which hosts have the entry and
-how many skills are installed.
+Every config is backed up to `<file>.bak` before its first change (an existing
+`.bak` is preserved), and other MCP servers are preserved. A user skill that
+collides with one of the five Geometer skills is moved to
+`<skills-parent>/.geometer-backups/<skills-dir>/<skill>` and restored by
+`--uninstall`. When `--home` is not given, `DSH_HOME`, `KIMI_CODE_HOME` and
+`CLAUDE_CONFIG_DIR` override those hosts' default directories. Useful flags:
+`--hosts kimi,opencode` to choose, `--command` to point at an existing server
+binary, `--no-install` to skip the install, `--no-skills` to write only MCP
+entries. To remove the geometer entries and the five copied skill folders
+again, run `geometer-agents --uninstall` (add `--dry-run` to preview); other
+servers and skills stay untouched. Run `geometer-agents --status` to see,
+read-only, which hosts have the entry and how many skills are installed.
+The installer edits `opencode.json` only; a home whose config is only
+`opencode.jsonc` is reported rather than modified.
 
 If your client is not listed, any MCP client accepts the same stdio server:
 
@@ -260,7 +270,7 @@ engine through the Python API, for the GitHub/Codex path.
 ```bash
 git clone https://github.com/JamesonMa/geometer-mcp
 cd geometer-mcp
-python -m pip install -e .
+python -m pip install -e ".[dev]"
 python -m pytest -q          # all tests must pass
 ```
 
@@ -301,8 +311,8 @@ print(f.call("ms_distance", {"a": "A", "b": "B"}).state)
   transforms, `ms_` measurements, `pr_` predicates, `cl_` classical
   constructions, `mc_` macros. The full list is in `docs/catalog.md`, or call
   the `catalog` tool.
-- Meta tools: `catalog`, `batch`, `check_relation`, `drag_test`, `snapshot`,
-  `check_for_updates`.
+- Meta tools: `catalog`, `batch`, `check_relation`, `exact_check`, `drag_test`,
+  `drag_test_many`, `snapshot`, `check_for_updates`.
 - Relations are strings in a small safe language. A distance is `dist(P, A)`,
   never `PA`.
 

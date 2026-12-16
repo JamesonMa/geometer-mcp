@@ -90,7 +90,7 @@ def ci_center_radius(f, args):
 )
 def ci_diameter(f, args):
     a, b = _pt(args["a"].state), _pt(args["b"].state)
-    return {"center": geom.lerp(a, b, 0.5), "r": geom.dist(a, b) / 2}
+    return geom.circle_from_center(geom.lerp(a, b, 0.5), a)
 
 
 @op(

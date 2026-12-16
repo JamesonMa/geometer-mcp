@@ -8,6 +8,8 @@ bare yes or no.
 
 from __future__ import annotations
 
+import math
+
 from .. import geom
 from ..core import Figure
 from ..errors import GeometerError
@@ -34,17 +36,33 @@ class Result:
 # ---- geometry helpers on figure states ----------------------------------
 
 
+def _require_number(value, context: str):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise RelationError(f"{context} expects a number")
+    return value
+
+
+def _require_finite(value, context: str):
+    if isinstance(value, float) and not math.isfinite(value):
+        raise RelationError(f"{context} produced a non-finite value")
+    if isinstance(value, complex):
+        raise RelationError(f"{context} produced a complex number")
+    return value
+
+
 def _point(obj):
-    st = obj.state
-    if "x" not in st or "y" not in st:
-        raise RelationError(f"{obj.id} is not a point")
+    st = getattr(obj, "state", None)
+    if not isinstance(st, dict) or "x" not in st or "y" not in st:
+        name = getattr(obj, "id", type(obj).__name__)
+        raise RelationError(f"{name} is not a point")
     return (st["x"], st["y"])
 
 
 def _line(obj):
-    st = obj.state
-    if "a" not in st or "b" not in st:
-        raise RelationError(f"{obj.id} is not a line")
+    st = getattr(obj, "state", None)
+    if not isinstance(st, dict) or "a" not in st or "b" not in st:
+        name = getattr(obj, "id", type(obj).__name__)
+        raise RelationError(f"{name} is not a line")
     return st["a"], st["b"]
 
 
@@ -120,38 +138,28 @@ MEASUREMENTS = {
 def _p_collinear(args):
     a, b, c = args
     pa, pb, pc = (_point(o) for o in (a, b, c))
-    deviation = abs(geom.cross(geom.sub(pb, pa), geom.sub(pc, pa))) / geom.dist(pa, pb)
+    base = geom.dist(pa, pb)
+    if base <= geom.EPS:
+        raise RelationError("collinear is undefined for coincident points")
+    deviation = abs(geom.cross(geom.sub(pb, pa), geom.sub(pc, pa))) / base
     return deviation <= 1e-9, -deviation
 
 
 def _p_concyclic(args):
     a, b, c, d = args
     pa, pb, pc, pd = (_point(o) for o in (a, b, c, d))
-    # the determinant test for concyclicity
-    ax, ay = pa
-    bx, by = pb
-    cx, cy = pc
-    dx, dy = pd
-    det = (
-        ax * ax + ay * ay,
-        ax,
-        ay,
-        1,
-        bx * bx + by * by,
-        bx,
-        by,
-        1,
-        cx * cx + cy * cy,
-        cx,
-        cy,
-        1,
-        dx * dx + dy * dy,
-        dx,
-        dy,
-        1,
+    # Translate to the first point before building the 4x4 determinant: the
+    # absolute x^2+y^2 terms otherwise cause catastrophic cancellation far
+    # from the origin.
+    ox, oy = pa
+    det = []
+    for px, py in (pa, pb, pc, pd):
+        qx, qy = px - ox, py - oy
+        det.extend((qx * qx + qy * qy, qx, qy, 1))
+    value = _det4(tuple(det))
+    scale = max(
+        1.0, max(geom.dist(p, q) for p in (pa, pb, pc) for q in (pa, pb, pc, pd))
     )
-    value = _det4(det)
-    scale = max(1.0, max(geom.dist(p, q) for p in (pa, pb, pc) for q in (pa, pb, pc, pd)))
     deviation = abs(value) / (scale**4)
     return deviation <= 1e-9, -deviation
 
@@ -207,14 +215,19 @@ def _p_midpoint(args):
 def _p_on(args):
     p, obj = args
     pp = _point(p)
-    st = obj.state
+    st = getattr(obj, "state", None)
+    if not isinstance(st, dict):
+        raise RelationError("on expects a geometric object as its second argument")
+    if "center" in st and "r" in st and "start" in st and "end" in st:
+        deviation = geom.point_on_arc(pp, st)
+        return deviation <= 1e-9, -deviation
     if "center" in st and "r" in st:
         deviation = abs(geom.dist(pp, st["center"]) - st["r"])
         return deviation <= 1e-9, -deviation
     if "a" in st and "b" in st:
         deviation = geom.dist(pp, geom.project_point(pp, st["a"], st["b"]))
         return deviation <= 1e-9, -deviation
-    raise RelationError(f"cannot test whether a point lies on {obj.id}")
+    raise RelationError(f"cannot test whether a point lies on {getattr(obj, 'id', 'object')}")
 
 
 def _side_ratios(a, b, c):
@@ -224,19 +237,16 @@ def _side_ratios(a, b, c):
 
 def _p_similar(args):
     a1, b1, c1, a2, b2, c2 = args
-    s1 = _side_ratios(a1, b1, c1)
-    s2 = _side_ratios(a2, b2, c2)
-    base1, base2 = min(s1), min(s2)
+    s1 = sorted(_side_ratios(a1, b1, c1))
+    s2 = sorted(_side_ratios(a2, b2, c2))
+    base1, base2 = s1[0], s2[0]
     if base1 <= geom.EPS or base2 <= geom.EPS:
         raise RelationError("degenerate triangle")
-    # normalise each triangle by its own shortest side, so the comparison does
-    # not depend on the size of either triangle
+    # Sorting the side lengths makes the comparison independent of how the
+    # vertices are labelled (mirrored triangles are similar too).
     r1 = tuple(x / base1 for x in s1)
     r2 = tuple(x / base2 for x in s2)
-    # the side order may be rotated, so try all three correspondences
-    best = min(
-        max(abs(r1[i] - r2[(i + shift) % 3]) for i in range(3)) for shift in range(3)
-    )
+    best = max(abs(r1[i] - r2[i]) for i in range(3))
     return best <= 1e-9, -best
 
 
@@ -265,8 +275,13 @@ PREDICATE_FNS = {
 # ---- evaluation ---------------------------------------------------------
 
 
-def evaluate_detailed(node: Node, figure: Figure) -> Result:
-    """Evaluate an expression, returning its value and its signed margin."""
+def evaluate_detailed(node: Node, figure: Figure, tolerance: float = 1e-9) -> Result:
+    """Evaluate an expression, returning its value and its signed margin.
+
+    Comparison and predicate expressions honor ``tolerance``: comparisons use
+    a relative tolerance scaled by the larger operand magnitude, while
+    predicates compare their deviation-like margin against ``tolerance``.
+    """
     kind = node.kind
 
     if kind == "num":
@@ -277,22 +292,27 @@ def evaluate_detailed(node: Node, figure: Figure) -> Result:
         return Result(obj)
 
     if kind == "call":
-        args = [evaluate_detailed(a, figure) for a in node.args]
+        args = [evaluate_detailed(a, figure, tolerance) for a in node.args]
         if node.name in MEASUREMENTS:
-            return Result(MEASUREMENTS[node.name]([a.value for a in args]))
+            value = MEASUREMENTS[node.name]([a.value for a in args])
+            return Result(_require_finite(value, node.name))
         if node.name in PREDICATE_FNS:
-            value, margin = PREDICATE_FNS[node.name]([a.value for a in args])
-            return Result(value, margin)
+            _value, margin = PREDICATE_FNS[node.name]([a.value for a in args])
+            deviation = -float(margin)
+            return Result(deviation <= tolerance, margin)
         raise RelationError(f"unknown function {node.name!r}")
 
     if kind == "unary":
-        inner = evaluate_detailed(node.args[0], figure)
+        inner = evaluate_detailed(node.args[0], figure, tolerance)
+        _require_number(inner.value, "unary minus")
         return Result(-inner.value, -inner.margin)
 
     if kind == "binop":
-        left = evaluate_detailed(node.args[0], figure)
-        right = evaluate_detailed(node.args[1], figure)
+        left = evaluate_detailed(node.args[0], figure, tolerance)
+        right = evaluate_detailed(node.args[1], figure, tolerance)
         op = node.op
+        _require_number(left.value, f"operator {op!r}")
+        _require_number(right.value, f"operator {op!r}")
         if op == "+":
             value = left.value + right.value
         elif op == "-":
@@ -310,44 +330,51 @@ def evaluate_detailed(node: Node, figure: Figure) -> Result:
                 raise RelationError(f"cannot raise to that power: {exc}") from exc
         else:
             raise RelationError(f"unknown operator {op!r}")
+        _require_finite(value, f"operator {op!r}")
         return Result(value, min(left.margin, right.margin))
 
     if kind == "compare":
-        left = evaluate_detailed(node.args[0], figure)
-        right = evaluate_detailed(node.args[1], figure)
+        left = evaluate_detailed(node.args[0], figure, tolerance)
+        right = evaluate_detailed(node.args[1], figure, tolerance)
         if not isinstance(left.value, (int, float)) or not isinstance(
             right.value, (int, float)
         ):
             raise RelationError("can only compare numbers")
         residual = left.value - right.value
+        scale = max(abs(left.value), abs(right.value))
+        threshold = tolerance * scale
         op = node.op
         if op == "==":
-            holds = abs(residual) <= 1e-9
+            holds = abs(residual) <= threshold
         elif op == "!=":
-            holds = abs(residual) > 1e-9
+            holds = abs(residual) > threshold
         elif op == "<=":
-            holds = residual <= 1e-9
+            holds = residual <= threshold
         elif op == ">=":
-            holds = residual >= -1e-9
+            holds = residual >= -threshold
         elif op == "<":
-            holds = residual < -1e-9
+            holds = residual < -threshold
         elif op == ">":
-            holds = residual > 1e-9
+            holds = residual > threshold
         else:
             raise RelationError(f"unknown comparison {op!r}")
         return Result(holds, -abs(residual))
 
     if kind == "boolop":
-        left = evaluate_detailed(node.args[0], figure)
-        right = evaluate_detailed(node.args[1], figure)
+        left = evaluate_detailed(node.args[0], figure, tolerance)
+        right = evaluate_detailed(node.args[1], figure, tolerance)
+        if not isinstance(left.value, bool) or not isinstance(right.value, bool):
+            raise RelationError(f"operator {node.op!r} needs relations, not numbers")
         if node.op == "and":
-            return Result(bool(left.value) and bool(right.value), min(left.margin, right.margin))
+            return Result(left.value and right.value, min(left.margin, right.margin))
         if node.op == "or":
-            return Result(bool(left.value) or bool(right.value), max(left.margin, right.margin))
+            return Result(left.value or right.value, max(left.margin, right.margin))
         raise RelationError(f"unknown boolean operator {node.op!r}")
 
     if kind == "not":
-        inner = evaluate_detailed(node.args[0], figure)
+        inner = evaluate_detailed(node.args[0], figure, tolerance)
+        if not isinstance(inner.value, bool):
+            raise RelationError("'not' needs a relation, not a number")
         return Result(not inner.value, -inner.margin)
 
     raise RelationError(f"cannot evaluate node of kind {kind!r}")
@@ -365,14 +392,26 @@ def check_relation(figure: Figure, expr: str, tolerance: float = 1e-9) -> dict:
     see how close the relation came to holding rather than only whether it did.
     """
     node = parse(expr)
-    result = evaluate_detailed(node, figure)
+    try:
+        tolerance = float(tolerance)
+    except (TypeError, ValueError) as exc:
+        raise RelationError("tolerance must be a finite non-negative number") from exc
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise RelationError("tolerance must be a finite non-negative number")
+    result = evaluate_detailed(node, figure, tolerance)
 
     if isinstance(result.value, bool):
         residual = -result.margin
         holds = result.value
         margin = result.margin
     else:
+        if not isinstance(result.value, (int, float)):
+            raise RelationError(
+                "expression must evaluate to a number or a relation, not an object"
+            )
         residual = float(result.value)
+        if not math.isfinite(residual):
+            raise RelationError("expression produced a non-finite value")
         holds = abs(residual) <= tolerance
         margin = -abs(residual)
 

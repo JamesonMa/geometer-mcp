@@ -112,6 +112,8 @@ def cl_spiral_center(f, args):
     b2 = complex(*_pt(args["b2"]))
     if abs(b - a) <= geom.EPS:
         raise DegenerateError("the first segment has zero length")
+    if abs(b2 - a2) <= geom.EPS:
+        raise DegenerateError("the second segment has zero length")
     multiplier = (b2 - a2) / (b - a)
     if abs(multiplier - 1.0) <= 1e-12:
         raise DegenerateError("a pure translation has no finite spiral centre")

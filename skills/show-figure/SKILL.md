@@ -1,6 +1,6 @@
 ---
 name: show-figure
-description: Render a geometer figure for the teacher: labelled PNG, optional SVG, and a markdown summary of coordinates and measurements.
+description: "Render a geometer figure for the teacher: labelled PNG, optional SVG, and a markdown summary of coordinates and measurements."
 ---
 
 # Showing the figure
@@ -34,8 +34,10 @@ It returns an image block (PNG) and a text block with a markdown summary.
 - Add `"show_axes": true` when coordinates matter (coordinate geometry,
   function graphs) to draw an axes frame and light grid; leave it off for pure
   synthetic figures.
-- The **summary** lists every object id, kind, label and coordinates. Use it to
-  quote exact values, not rounded guesses.
+- The **summary** lists every object id, kind, label and high-precision
+  formatted coordinates from the engine. These are formatted floating-point
+  values, not symbolic values; use `exact_check` for exact claims at the
+  current configuration.
 
 ## Presenting a result
 

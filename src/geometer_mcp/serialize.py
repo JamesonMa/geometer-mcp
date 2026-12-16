@@ -15,12 +15,18 @@ from .core import Figure
 
 def dumps(figure: Figure, indent: int = 2) -> str:
     """Serialise a figure to JSON text deterministically."""
-    return json.dumps(figure.to_json(), indent=indent, sort_keys=True)
+    return json.dumps(
+        figure.to_json(), indent=indent, sort_keys=True, allow_nan=False
+    )
+
+
+def _reject_constant(value: str):
+    raise ValueError(f"invalid JSON constant {value!r}")
 
 
 def loads(text: str) -> Figure:
     """Rebuild a figure from JSON text and recompute every object."""
-    return Figure.from_json(json.loads(text))
+    return Figure.from_json(json.loads(text, parse_constant=_reject_constant))
 
 
 def save(figure: Figure, path: str | Path) -> None:

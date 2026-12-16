@@ -10,6 +10,9 @@ from pathlib import Path
 
 import pytest
 
+from geometer_mcp.mcp.server import META_NAMES
+from geometer_mcp.registry import REGISTRY
+
 ROOT = Path(__file__).resolve().parents[1]
 EXE = ROOT / "dist" / "geometer-plugin" / "plugin" / "server" / "geometer-mcp.exe"
 
@@ -65,7 +68,12 @@ def test_the_bundled_exe_speaks_mcp_and_bundles_the_heavy_dependencies():
     assert len(lines) == len(messages), process.stderr.decode()[-3000:]
 
     assert lines[0]["result"]["serverInfo"]["name"] == "geometer-mcp"
-    assert len(lines[1]["result"]["tools"]) >= 150
+    bundled_tools = {tool["name"] for tool in lines[1]["result"]["tools"]}
+    # test-only ops (registered by conftest.py) are not bundled in the exe.
+    expected_tools = {
+        name for name, spec in REGISTRY.items() if spec.family != "test"
+    } | META_NAMES
+    assert bundled_tools == expected_tools
 
     distance = json.loads(lines[4]["result"]["content"][0]["text"])
     assert distance["state"]["value"] == 5.0

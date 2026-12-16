@@ -93,7 +93,7 @@ def test_undo_restores_the_range():
     f.call("fig_range", {"ref": p, "lo": 0.0, "hi": 360.0})
     assert p.params["range"] == [0.0, 360.0]
     f.undo()
-    assert f.objs[p.id].params.get("range") != [0.0, 360.0]
+    assert f.objs[p.id].params.get("range") == [162.5, 233.5]
 
 
 def test_macros_survive_a_round_trip():
@@ -125,3 +125,21 @@ def test_save_creates_parent_folders_and_round_trips(tmp_path):
     serialize.save(f, target)
     loaded = serialize.load(target)
     assert list(loaded.objs) == list(f.objs)
+
+
+def test_save_and_load_expand_a_tilde(tmp_path, monkeypatch):
+    from geometer_mcp import serialize
+
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+
+    f = Figure()
+    f.call("pt_free", {"x": 1.0, "y": 2.0})
+    serialize.save(f, "~/figures/tilde.json")
+
+    saved = home / "figures" / "tilde.json"
+    assert saved.is_file()
+    assert serialize.load("~/figures/tilde.json").to_json() == f.to_json()
+    assert serialize.load(saved).to_json() == f.to_json()

@@ -24,7 +24,8 @@ true, or survives a deformation.
   and one ± perturbation per parameter axis.
 - `ranges` overrides a parameter interval for this call. An object can also carry
   a range set by `fig_range` or by the fixture.
-- `tol` is the relative tolerance used to decide a numeric relation.
+- `tol` is the tolerance on the relation residual (default `1e-6`), the same
+  as `check_relation`.
 - `png_path` saves the rendered worst-sample PNG to that path and echoes the
   absolute path as `png_path` in the response.
 

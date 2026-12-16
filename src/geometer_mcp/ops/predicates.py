@@ -228,6 +228,12 @@ def pr_concurrent(f, args):
 def pr_harmonic(f, args):
     a, b, c, d = _objects(args, ("a", "b", "c", "d"))
     pa, pb, pc, pd = (_pt(o.state) for o in (a, b, c, d))
+    if (
+        geom.dist(pa, pb) <= geom.EPS
+        or not geom.collinear(pa, pb, pc)
+        or not geom.collinear(pa, pb, pd)
+    ):
+        return _result(False, -1.0)
 
     def signed(x, y, z):
         return (x[0] - y[0]) * (z[0] - y[0]) + (x[1] - y[1]) * (z[1] - y[1])
@@ -235,7 +241,7 @@ def pr_harmonic(f, args):
     denom_c = signed(pc, pb, pa)
     denom_d = signed(pd, pb, pa)
     if abs(denom_c) <= geom.EPS or abs(denom_d) <= geom.EPS:
-        raise DegenerateError("the cross ratio is undefined for coincident points")
+        return _result(False, -1.0)
     ratio = (signed(pc, pa, pb) / denom_c) / (signed(pd, pa, pb) / denom_d)
     deviation = abs(ratio + 1.0)
     return _result(deviation <= 1e-9, -deviation)
@@ -264,6 +270,17 @@ def pr_between(f, args):
     return _result(deviation <= 1e-9, -deviation)
 
 
+def _segment_distance(p, a, b):
+    d = (b[0] - a[0], b[1] - a[1])
+    denom = d[0] * d[0] + d[1] * d[1]
+    if denom <= geom.EPS * geom.EPS:
+        return geom.dist(p, a)
+    t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / denom
+    t = max(0.0, min(1.0, t))
+    foot = (a[0] + t * d[0], a[1] + t * d[1])
+    return geom.dist(p, foot)
+
+
 @op(
     "pr_inside",
     family="pr",
@@ -278,15 +295,23 @@ def pr_inside(f, args):
     pts = []
     for obj in poly:
         pts.append(_pt(obj.state))
+    if len(pts) < 3:
+        raise DegenerateError("a polygon needs at least three points")
 
     # a point is inside a convex polygon when it is on the same side of every
     # edge; for a general polygon, use the even-odd crossing rule
     inside = False
     n = len(pts)
+    edge_distance = float("inf")
     for i in range(n):
         a, b = pts[i], pts[(i + 1) % n]
+        edge_distance = min(edge_distance, _segment_distance(pp, a, b))
         if (a[1] > pp[1]) != (b[1] > pp[1]):
             x_cross = a[0] + (pp[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
             if pp[0] < x_cross:
                 inside = not inside
-    return _result(inside, 0.0 if inside else -1.0)
+    if edge_distance <= 1e-9:
+        return _result(True, 0.0)
+    if inside:
+        return _result(True, 0.0)
+    return _result(False, -edge_distance)

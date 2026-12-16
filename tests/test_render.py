@@ -120,9 +120,12 @@ def test_the_size_is_configurable():
 
 def test_labels_can_be_switched_off():
     f, _ids, _circle = build_pentagon()
-    with_labels = render_snapshot(f, labels=True)[2]
-    without = render_snapshot(f, labels=False)[2]
+    _png_on, svg_on, with_labels = render_snapshot(f, labels=True)
+    _png_off, svg_off, without = render_snapshot(f, labels=False)
     assert "A" in with_labels
+    for label in "ABCDE":
+        assert f"<!-- {label} -->" in svg_on
+        assert f"<!-- {label} -->" not in svg_off
     # the summary still names the objects even without drawn labels
     assert "free_point" in without
 

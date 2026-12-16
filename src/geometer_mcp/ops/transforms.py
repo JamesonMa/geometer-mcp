@@ -27,8 +27,35 @@ def _rotate_point(p, centre, degrees):
     return (centre[0] + c * x - s * y, centre[1] + s * x + c * y)
 
 
+def _transform_arc(st, point_map, radius_factor=1.0, orientation=1):
+    """Map an arc, preserving its sweep and flipping orientation if needed."""
+    centre = point_map(tuple(st["center"]))
+    r = abs(radius_factor) * float(st["r"])
+    if r <= geom.EPS:
+        raise DegenerateError("arc of zero radius")
+    old_ccw = bool(st.get("ccw", True))
+    sweep = geom.arc_sweep_deg(st)
+    start_image = point_map(geom.arc_point(st, 0.0))
+    start_deg = geom.angle_of(start_image, centre)
+    new_ccw = old_ccw if orientation > 0 else not old_ccw
+    return geom.arc_from_start_sweep(centre, r, start_deg, sweep, ccw=new_ccw)
+
+
+def _is_vector_state(st) -> bool:
+    return "x" in st and "y" in st and "a" in st and "b" in st
+
+
+def _is_point_only_state(st) -> bool:
+    return "x" in st and "y" in st and "a" not in st and "b" not in st
+
+
 def _transform_state(st, point_map, radius_factor=1.0, orientation=1):
     """Apply a point map to an object state, preserving its shape."""
+    if _is_vector_state(st):
+        a = point_map(tuple(st["a"]))
+        b = point_map(tuple(st["b"]))
+        return {"x": b[0] - a[0], "y": b[1] - a[1], "a": a, "b": b}
+
     if "x" in st and "y" in st:
         x, y = point_map((st["x"], st["y"]))
         return {"x": x, "y": y}
@@ -45,30 +72,28 @@ def _transform_state(st, point_map, radius_factor=1.0, orientation=1):
         return {"pts": [point_map(tuple(p)) for p in st["pts"]]}
 
     if "center" in st and "r" in st and "start" in st:
-        centre = point_map(tuple(st["center"]))
-        r = abs(radius_factor) * float(st["r"])
-        start_point = geom.point_at_angle(tuple(st["center"]), st["r"], st["start"])
-        end_point = geom.point_at_angle(tuple(st["center"]), st["r"], st["end"])
-        start = geom.angle_of(point_map(start_point), centre)
-        end = geom.angle_of(point_map(end_point), centre)
-        if orientation < 0:
-            start, end = end, start
-        return {"center": centre, "r": r, "start": start, "end": end}
+        return _transform_arc(st, point_map, radius_factor, orientation)
 
     if "center" in st and "r" in st:
-        return {
-            "center": point_map(tuple(st["center"])),
-            "r": abs(radius_factor) * float(st["r"]),
-        }
+        r = abs(radius_factor) * float(st["r"])
+        if r <= geom.EPS:
+            raise DegenerateError("circle of zero radius")
+        return {"center": point_map(tuple(st["center"])), "r": r}
 
     if "a" in st and "b" in st:
-        return {"a": point_map(tuple(st["a"])), "b": point_map(tuple(st["b"]))}
+        a = point_map(tuple(st["a"]))
+        b = point_map(tuple(st["b"]))
+        if geom.dist(a, b) <= geom.REL_EPS * max(1.0, geom.dist(a, b)):
+            raise DegenerateError("the transform collapses the line to a point")
+        return {"a": a, "b": b}
 
     raise NotSupportedError("this object kind cannot be transformed")
 
 
 def _mirror_map(mirror):
     st = mirror.state
+    if _is_vector_state(st):
+        raise DegenerateError("the mirror must be a point or a line")
     if "x" in st and "y" in st:
         cx, cy = st["x"], st["y"]
         return lambda p: (2.0 * cx - p[0], 2.0 * cy - p[1])
@@ -127,6 +152,13 @@ def tf_translate(f, args):
     )
 
 
+def _check_scale_ratio(st, ratio):
+    if abs(ratio) <= geom.EPS and not _is_point_only_state(st):
+        raise DegenerateError("zero scale ratio collapses this object")
+    if "center" in st and "r" in st and abs(ratio) * float(st["r"]) <= geom.EPS:
+        raise DegenerateError("circle of zero radius")
+
+
 @op(
     "tf_scale",
     family="tf",
@@ -137,6 +169,7 @@ def tf_translate(f, args):
 def tf_scale(f, args):
     centre = _xy(args["center"])
     ratio = float(args["ratio"])
+    _check_scale_ratio(args["obj"].state, ratio)
     return _transform_state(
         args["obj"].state,
         lambda p: (
@@ -163,6 +196,7 @@ def tf_spiral(f, args):
     centre = _xy(args["center"])
     angle = float(args["angle"])
     ratio = float(args["ratio"])
+    _check_scale_ratio(args["obj"].state, ratio)
 
     def point_map(p):
         rotated = _rotate_point(p, centre, angle)
@@ -190,22 +224,47 @@ def tf_invert(f, args):
     radius = float(inversion["r"])
     st = source.state
 
+    if _is_vector_state(st):
+        raise NotSupportedError("a vector cannot be inverted in a circle")
+
     if "x" in st and "y" in st:
         x, y = geom.inverse_in_circle((st["x"], st["y"]), inversion)
         return {"x": x, "y": y}
 
     if "center" in st and "r" in st and "start" in st:
         try:
-            image = geom.inverse_circle(st, centre, radius)
+            image_circle = geom.inverse_circle(st, centre, radius)
         except DegenerateError as exc:
             raise NotSupportedError("the image of this arc is a line") from exc
-        start_point = geom.point_at_angle(tuple(st["center"]), st["r"], st["start"])
-        end_point = geom.point_at_angle(tuple(st["center"]), st["r"], st["end"])
-        start_image = geom.inverse_in_circle(start_point, inversion)
-        end_image = geom.inverse_in_circle(end_point, inversion)
-        image["start"] = geom.angle_of(end_image, tuple(image["center"]))
-        image["end"] = geom.angle_of(start_image, tuple(image["center"]))
-        return image
+        img_center = tuple(image_circle["center"])
+        old_ccw = bool(st.get("ccw", True))
+        sweep = geom.arc_sweep_deg(st)
+        if sweep >= 360.0 - geom.EPS:
+            start_point = geom.arc_point(st, 0.0)
+            a_start = geom.angle_of(
+                geom.inverse_in_circle(start_point, inversion), img_center
+            )
+            sweep_image = 360.0
+        else:
+            start_image = geom.inverse_in_circle(geom.arc_point(st, 0.0), inversion)
+            end_image = geom.inverse_in_circle(geom.arc_point(st, 1.0), inversion)
+            a_start = geom.angle_of(start_image, img_center)
+            a_end = geom.angle_of(end_image, img_center)
+            new_ccw_probe = not old_ccw
+            sweep_image = (
+                (a_end - a_start) % 360.0
+                if new_ccw_probe
+                else (a_start - a_end) % 360.0
+            )
+            if sweep_image <= geom.EPS:
+                sweep_image = 360.0
+        return geom.arc_from_start_sweep(
+            img_center,
+            float(image_circle["r"]),
+            a_start,
+            sweep_image,
+            ccw=not old_ccw,
+        )
 
     if "center" in st and "r" in st:
         try:
@@ -216,7 +275,10 @@ def tf_invert(f, args):
     if "a" in st and "b" in st:
         a, b = tuple(st["a"]), tuple(st["b"])
         scale = max(geom.dist(centre, a), geom.dist(centre, b), 1.0)
-        if geom.dist_to_line(centre, a, b) > geom.EPS * scale:
+        if geom.dist_to_line(centre, a, b) <= geom.REL_EPS * scale:
+            # a line through the inversion centre maps to itself
+            return {"a": a, "b": b}
+        if geom.dist_to_line(centre, a, b) > geom.REL_EPS * scale:
             raise NotSupportedError(
                 "the image of a line off the inversion centre is a circle"
             )

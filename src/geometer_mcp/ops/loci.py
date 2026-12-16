@@ -71,6 +71,8 @@ def _poly(coefficients, t: float) -> float:
 def lo_locus_point(f, args):
     trace = args["trace"]
     parameter = args["parameter"]
+    if "x" not in trace.state or "y" not in trace.state:
+        raise DegenerateError("the traced object is not a point")
     axis = _axis(parameter)
     points = []
     for value in _values(float(args["lo"]), float(args["hi"]), args.get("samples", 60)):
@@ -78,6 +80,8 @@ def lo_locus_point(f, args):
             candidate = _at(f, parameter, axis, value)
         except GeometerError:
             continue
+        if trace.id not in candidate.objs:
+            raise DegenerateError("the traced object is not part of the construction")
         st = candidate.objs[trace.id].state
         if "x" not in st:
             raise DegenerateError("the traced object is not a point")
@@ -104,6 +108,8 @@ def lo_locus_point(f, args):
 def lo_locus_line(f, args):
     trace = args["trace"]
     parameter = args["parameter"]
+    if "a" not in trace.state or "b" not in trace.state:
+        raise DegenerateError("the traced object is not a line")
     axis = _axis(parameter)
     points = []
     for value in _values(float(args["lo"]), float(args["hi"]), args.get("samples", 60)):
@@ -111,6 +117,8 @@ def lo_locus_line(f, args):
             candidate = _at(f, parameter, axis, value)
         except GeometerError:
             continue
+        if trace.id not in candidate.objs:
+            raise DegenerateError("the traced object is not part of the construction")
         st = candidate.objs[trace.id].state
         if "a" not in st:
             raise DegenerateError("the traced object is not a line")
@@ -138,6 +146,8 @@ def lo_locus_line(f, args):
 def lo_envelope(f, args):
     line = args["line"]
     parameter = args["parameter"]
+    if "a" not in line.state or "b" not in line.state:
+        raise DegenerateError("the traced object is not a line")
     axis = _axis(parameter)
     positions = []
     for value in _values(float(args["lo"]), float(args["hi"]), args.get("samples", 60)):
@@ -145,6 +155,8 @@ def lo_envelope(f, args):
             candidate = _at(f, parameter, axis, value)
         except GeometerError:
             continue
+        if line.id not in candidate.objs:
+            raise DegenerateError("the traced object is not part of the construction")
         st = candidate.objs[line.id].state
         if "a" not in st:
             raise DegenerateError("the traced object is not a line")

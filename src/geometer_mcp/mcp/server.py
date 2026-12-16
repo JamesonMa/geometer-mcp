@@ -1,8 +1,11 @@
 """The MCP tool surface, generated from the operation registry.
 
 The server holds one figure per session. Every registry operation becomes a
-tool whose input schema is generated from ``OpSpec.params``; the five meta
-tools add batching, discovery, relation checking, drag-testing and snapshots.
+tool whose input schema is generated from ``OpSpec.params``; eight meta tools
+add batching, discovery, relation checking, exact checking, drag-testing (one
+or many relations), snapshots and update checks: ``batch``, ``catalog``,
+``check_relation``, ``exact_check``, ``drag_test``, ``drag_test_many``,
+``snapshot``, ``check_for_updates``.
 """
 
 from __future__ import annotations
@@ -14,7 +17,20 @@ import sys
 from pathlib import Path
 
 from ..core import Figure, Obj
-from ..errors import GeometerError, UnknownOpError
+from ..errors import (
+    AmbiguousError,
+    DegenerateError,
+    DuplicateLabelError,
+    DuplicateObjectError,
+    DuplicateOpError,
+    ExactUnavailableError,
+    GeometerError,
+    NoIntersectionError,
+    NotSupportedError,
+    ParseError,
+    UnknownObjectError,
+    UnknownOpError,
+)
 from ..registry import REGISTRY
 
 SUPPORTED_PROTOCOL_VERSIONS = (
@@ -219,6 +235,30 @@ def _drag_verdict(report) -> str:
 
 def _snake(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+ERROR_CODES = {
+    UnknownOpError: "invalid_op",
+    UnknownObjectError: "unknown_object",
+    ParseError: "parse_error",
+    NoIntersectionError: "no_intersection",
+    DegenerateError: "degenerate",
+    AmbiguousError: "ambiguous",
+    ExactUnavailableError: "exact_unavailable",
+    NotSupportedError: "not_supported",
+    DuplicateObjectError: "duplicate_object",
+    DuplicateLabelError: "duplicate_label",
+    DuplicateOpError: "duplicate_op",
+}
+
+
+def _error_code(exc: Exception) -> str:
+    for cls in type(exc).__mro__:
+        if cls in ERROR_CODES:
+            return ERROR_CODES[cls]
+        if cls.__name__ == "RelationError":
+            return "relation_error"
+    return _snake(type(exc).__name__)
 
 
 def _obj_payload(obj: Obj) -> dict:
@@ -550,8 +590,8 @@ class GeometerServer:
             try:
                 payload = self.call_tool(name, params.get("arguments") or {})
             except GeometerError as exc:
-                return self._error(request_id, -32000, str(exc), _snake(type(exc).__name__))
-            except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+                return self._error(request_id, -32000, str(exc), _error_code(exc))
+            except (KeyError, TypeError, ValueError, ArithmeticError, OSError) as exc:
                 return self._error(request_id, -32602, str(exc), "invalid_params")
             except Exception as exc:  # noqa: BLE001 - never kill the server
                 return self._error(
@@ -580,7 +620,13 @@ class GeometerServer:
         content = [
             {
                 "type": "text",
-                "text": json.dumps(payload, indent=2, sort_keys=True, default=str),
+                "text": json.dumps(
+                    payload,
+                    indent=2,
+                    sort_keys=True,
+                    default=str,
+                    allow_nan=False,
+                ),
             }
         ]
         if image:
@@ -594,6 +640,10 @@ class GeometerServer:
         return {"content": content, "isError": False}
 
 
+def _reject_json_constant(value: str):
+    raise ValueError(f"invalid JSON constant {value!r}")
+
+
 def run_stdio(server: GeometerServer, instream=None, outstream=None) -> None:
     """Serve newline-delimited JSON-RPC until the input closes."""
     instream = instream or sys.stdin.buffer
@@ -602,9 +652,15 @@ def run_stdio(server: GeometerServer, instream=None, outstream=None) -> None:
         if not line.strip():
             continue
         try:
-            message = json.loads(line)
-        except json.JSONDecodeError as exc:
-            response = GeometerServer._error(None, -32700, f"parse error: {exc}", "parse_error")
+            if isinstance(line, bytes):
+                text = line.decode("utf-8")
+            else:
+                text = str(line)
+            message = json.loads(text, parse_constant=_reject_json_constant)
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            response = GeometerServer._error(
+                None, -32700, f"parse error: {exc}", "parse_error"
+            )
         else:
             try:
                 response = server.handle(message)
@@ -616,7 +672,9 @@ def run_stdio(server: GeometerServer, instream=None, outstream=None) -> None:
                     "internal_error",
                 )
         if response is not None:
-            outstream.write((json.dumps(response) + "\n").encode("utf-8"))
+            outstream.write(
+                (json.dumps(response, allow_nan=False) + "\n").encode("utf-8")
+            )
             outstream.flush()
 
 

@@ -7,6 +7,7 @@ Arc state: ``{"center": (x, y), "r": float, "start": deg, "end": deg, "ccw": boo
 from __future__ import annotations
 
 from .. import geom
+from ..errors import DegenerateError
 from ..registry import op
 
 
@@ -131,15 +132,18 @@ def arc_minor(f, args):
     circle = args["circle"].state
     a, b = _pt(args["a"].state), _pt(args["b"].state)
     center = circle["center"]
+    r = float(circle["r"])
+    if geom.dist(a, b) <= geom.REL_EPS * max(r, 1.0):
+        raise DegenerateError("arc endpoints must be distinct")
     a0 = geom.angle_of(a, center)
     a1 = geom.angle_of(b, center)
     sweep = geom.ccw_sweep(a0, a1)
     if sweep > 180.0:
         sweep = 360.0 - sweep
-        start, end = a1, a1 + sweep
+        start = a1
     else:
-        start, end = a0, a0 + sweep
-    return {"center": center, "r": circle["r"], "start": start, "end": end, "ccw": True}
+        start = a0
+    return geom.arc_from_start_sweep(center, r, start, sweep, ccw=True)
 
 
 @op(
@@ -153,12 +157,15 @@ def arc_major(f, args):
     circle = args["circle"].state
     a, b = _pt(args["a"].state), _pt(args["b"].state)
     center = circle["center"]
+    r = float(circle["r"])
+    if geom.dist(a, b) <= geom.REL_EPS * max(r, 1.0):
+        raise DegenerateError("arc endpoints must be distinct")
     a0 = geom.angle_of(a, center)
     a1 = geom.angle_of(b, center)
     sweep = geom.ccw_sweep(a0, a1)
     if sweep <= 180.0:
         sweep = 360.0 - sweep
-        start, end = a1, a1 + sweep
+        start = a1
     else:
-        start, end = a0, a0 + sweep
-    return {"center": center, "r": circle["r"], "start": start, "end": end, "ccw": True}
+        start = a0
+    return geom.arc_from_start_sweep(center, r, start, sweep, ccw=True)

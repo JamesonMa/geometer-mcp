@@ -13,13 +13,21 @@ function Merge-GeometerConfig {
         [string]$Command
     )
 
+    if (-not [System.IO.Path]::IsPathRooted($Path)) {
+        $Path = Join-Path (Get-Location).Path $Path
+    }
+    $Path = [System.IO.Path]::GetFullPath($Path)
+
     $parent = Split-Path -Parent $Path
     if (-not (Test-Path -LiteralPath $parent)) {
         New-Item -ItemType Directory -Force -Path $parent | Out-Null
     }
 
     if (Test-Path -LiteralPath $Path) {
-        Copy-Item -LiteralPath $Path -Destination "$Path.bak" -Force
+        $backupPath = "$Path.bak"
+        if (-not (Test-Path -LiteralPath $backupPath)) {
+            Copy-Item -LiteralPath $Path -Destination $backupPath -Force
+        }
         $raw = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
         if ([string]::IsNullOrWhiteSpace($raw)) {
             $config = [pscustomobject]@{}
@@ -29,6 +37,9 @@ function Merge-GeometerConfig {
             } catch {
                 throw "Existing MCP config is not valid JSON: $Path"
             }
+            if ($null -eq $config -or $config -isnot [System.Management.Automation.PSCustomObject]) {
+                throw "Existing MCP config is not a JSON object: $Path"
+            }
         }
     } else {
         $config = [pscustomobject]@{}
@@ -36,6 +47,8 @@ function Merge-GeometerConfig {
 
     if ($null -eq $config.mcpServers) {
         $config | Add-Member -NotePropertyName mcpServers -NotePropertyValue ([pscustomobject]@{}) -Force
+    } elseif ($config.mcpServers -isnot [System.Management.Automation.PSCustomObject]) {
+        throw "Existing MCP config has a non-object mcpServers value: $Path"
     }
 
     $entry = [pscustomobject]@{
@@ -88,7 +101,9 @@ if (-not $SkipInstall -and -not $CommandPath) {
 if (-not $CommandPath) {
     throw "No server command resolved. Install uv or Python, or pass -CommandPath."
 }
-if (-not $SkipInstall -and -not (Test-Path -LiteralPath $CommandPath)) {
+if (Test-Path -LiteralPath $CommandPath -PathType Leaf) {
+    $CommandPath = (Resolve-Path -LiteralPath $CommandPath).Path
+} elseif (-not $SkipInstall) {
     throw "Installed command not found: $CommandPath"
 }
 
@@ -103,6 +118,10 @@ if (-not $ConfigPath) {
         $ConfigPath = $current
     }
 }
+if (-not [System.IO.Path]::IsPathRooted($ConfigPath)) {
+    $ConfigPath = Join-Path (Get-Location).Path $ConfigPath
+}
+$ConfigPath = [System.IO.Path]::GetFullPath($ConfigPath)
 
 Merge-GeometerConfig -Path $ConfigPath -Command $CommandPath
 

@@ -201,7 +201,13 @@ def cn_through5(f, args):
     scale = max(abs(value) for value in coeffs)
     coeffs = tuple(value / scale for value in coeffs)
 
-    aa, bb, cc = coeffs[0], coeffs[1], coeffs[2]
+    aa, bb, cc, dd, ee, ff = coeffs
+    matrix = np.array(
+        [[aa, bb / 2.0, dd / 2.0], [bb / 2.0, cc, ee / 2.0], [dd / 2.0, ee / 2.0, ff]],
+        dtype=float,
+    )
+    if abs(float(np.linalg.det(matrix))) <= 1e-9:
+        raise DegenerateError("the five points determine a degenerate conic")
     discriminant = bb * bb - 4.0 * aa * cc
     tolerance = 1e-9 * (aa * aa + bb * bb + cc * cc + 1.0)
     if discriminant < -tolerance:
@@ -332,10 +338,29 @@ def _refine(point, first, second):
     return x, y
 
 
+def _normalised_coeffs(coeffs):
+    scale = max(abs(float(value)) for value in coeffs)
+    if scale == 0.0:
+        return None
+    vector = [float(value) / scale for value in coeffs]
+    largest = max(range(len(vector)), key=lambda index: abs(vector[index]))
+    if vector[largest] < 0:
+        vector = [-value for value in vector]
+    return vector
+
+
 def conic_conic_intersections(first, second):
     """All intersections of two conic states, refined by Newton's method."""
     coeffs1 = first["coeffs"]
     coeffs2 = second["coeffs"]
+    norm1 = _normalised_coeffs(coeffs1)
+    norm2 = _normalised_coeffs(coeffs2)
+    if (
+        norm1 is not None
+        and norm2 is not None
+        and max(abs(a - b) for a, b in zip(norm1, norm2)) <= 1e-9
+    ):
+        raise DegenerateError("the conics coincide")
     candidates: list[tuple[float, float]] = []
     for branch in first["branches"]:
         for p, q in pairwise(branch):

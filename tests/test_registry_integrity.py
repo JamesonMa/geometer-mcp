@@ -4,7 +4,10 @@ Every registered operation must be reachable, well documented, and produce a
 usable state — and the relation language must work across every family.
 """
 
+import pytest
+
 from geometer_mcp.core import Figure
+from geometer_mcp.errors import ParseError
 from geometer_mcp.registry import REGISTRY
 
 FAMILIES = {
@@ -193,12 +196,35 @@ def test_a_figure_with_many_objects_recomputes_quickly():
 
 
 def test_the_relation_language_covers_every_family():
-    """Each family contributes something the relation language can talk about."""
-    from geometer_mcp.rel.parse import ALL_FUNCTIONS
+    """Every documented relation function and predicate parses at its arity."""
+    from geometer_mcp.rel.parse import (
+        ALL_FUNCTIONS,
+        FUNCTIONS,
+        PREDICATES,
+        parse,
+    )
 
-    assert "dist" in ALL_FUNCTIONS  # pt
-    assert "collinear" in ALL_FUNCTIONS  # pr
-    assert set(ALL_FUNCTIONS) >= {"dist", "ang", "ratio", "area", "x", "y"}
+    assert set(FUNCTIONS) == {"dist", "ang", "ratio", "area", "x", "y"}
+    assert set(PREDICATES) == {
+        "collinear",
+        "concyclic",
+        "parallel",
+        "perp",
+        "equal_dist",
+        "midpoint",
+        "on",
+        "similar",
+        "congruent",
+    }
+    assert set(ALL_FUNCTIONS) == set(FUNCTIONS) | set(PREDICATES)
+    for name, arity in sorted(ALL_FUNCTIONS.items()):
+        args = ", ".join(["1"] * arity)
+        assert parse(f"{name}({args})").kind == "call", name
+        # one argument too few or too many must be rejected
+        with pytest.raises(ParseError):
+            parse(f"{name}({', '.join(['1'] * (arity - 1))})")
+        with pytest.raises(ParseError):
+            parse(f"{name}({', '.join(['1'] * (arity + 1))})")
 
 
 def test_a_figure_survives_a_json_round_trip_with_a_relation_in_it():

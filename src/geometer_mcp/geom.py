@@ -32,6 +32,17 @@ def _collinear(a, b, c):
     return area2 <= REL_EPS * scale * scale
 
 
+def collinear(a, b, c):
+    """Public relative collinearity test."""
+    return _collinear(a, b, c)
+
+
+def require_triangle(a, b, c):
+    """Reject a degenerate triangle (collinear or coincident vertices)."""
+    if _scale(a, b, c) <= 0.0 or _collinear(a, b, c):
+        raise DegenerateError("degenerate triangle")
+
+
 # ---- vectors ------------------------------------------------------------
 
 
@@ -124,6 +135,73 @@ def ccw_sweep(start_deg, end_deg):
     return sweep if sweep > EPS else 360.0
 
 
+def arc_sweep_deg(arc):
+    """Magnitude of an arc's sweep honoring its ``ccw`` flag.
+
+    A zero sweep is treated as a full turn (360 degrees), matching the
+    renderer's convention for a full-circle arc.
+    """
+    start = float(arc["start"])
+    end = float(arc["end"])
+    ccw = bool(arc.get("ccw", True))
+    sweep = (end - start) % 360.0 if ccw else (start - end) % 360.0
+    return sweep if sweep > EPS else 360.0
+
+
+def arc_from_start_sweep(center, r, start_deg, sweep_deg, ccw=True):
+    """Build a canonical arc state from a start angle and a sweep magnitude.
+
+    Unlike :func:`arc_state` this keeps a full 360-degree sweep as
+    ``start + 360`` (or ``start - 360`` for clockwise arcs) so that measure,
+    interpolation and rendering agree for full-circle arcs.
+    """
+    sweep = float(sweep_deg)
+    start = float(start_deg)
+    end = start + sweep if ccw else start - sweep
+    return {
+        "center": (center[0], center[1]),
+        "r": float(r),
+        "start": start,
+        "end": end,
+        "ccw": bool(ccw),
+    }
+
+
+def arc_point(arc, fraction: float):
+    """The point at ``fraction`` (0..1) along an arc, honoring ``ccw``."""
+    sweep = arc_sweep_deg(arc)
+    start = float(arc["start"])
+    direction = 1.0 if arc.get("ccw", True) else -1.0
+    angle = start + direction * float(fraction) * sweep
+    return point_at_angle(arc["center"], arc["r"], angle)
+
+
+def arc_contains_angle(arc, degrees: float, angular_tol: float = 1e-9) -> bool:
+    """Whether an angle (measured around the centre) lies on the arc."""
+    start = float(arc["start"])
+    ccw = bool(arc.get("ccw", True))
+    sweep = arc_sweep_deg(arc)
+    if sweep >= 360.0 - angular_tol:
+        return True
+    raw = (degrees - start) % 360.0 if ccw else (start - degrees) % 360.0
+    if raw >= 360.0 - angular_tol:
+        raw = 0.0
+    return raw <= sweep + angular_tol
+
+
+def point_on_arc(p, arc, angular_tol: float = 1e-9) -> float:
+    """Distance-like deviation of a point from an arc (zero when on it)."""
+    center = tuple(arc["center"])
+    r = float(arc["r"])
+    radial = abs(dist(p, center) - r)
+    if arc_contains_angle(arc, angle_of(p, center), angular_tol):
+        return radial
+    start_pt = point_at_angle(center, r, arc["start"])
+    end_pt = point_at_angle(center, r, arc["end"])
+    gap = min(dist(p, start_pt), dist(p, end_pt))
+    return max(radial, gap)
+
+
 # ---- lines --------------------------------------------------------------
 
 
@@ -146,9 +224,10 @@ def line_direction(p, q):
 def project_point(p, a, b):
     """Orthogonal projection of p onto the line through a and b."""
     d = sub(b, a)
-    denom = dot(d, d)
-    if denom <= EPS:
+    n = norm(d)
+    if n <= REL_EPS * max(1.0, n):
         raise DegenerateError("coincident points define no line")
+    denom = dot(d, d)
     t = dot(sub(p, a), d) / denom
     return lerp(a, b, t)
 
@@ -157,8 +236,12 @@ def intersect_lines(l1, l2):
     """l1, l2 are (a, b, c) triples; returns the intersection point."""
     a1, b1, c1 = l1
     a2, b2, c2 = l2
+    n1 = math.hypot(a1, b1)
+    n2 = math.hypot(a2, b2)
+    if n1 <= EPS or n2 <= EPS:
+        raise DegenerateError("degenerate line")
     det = a1 * b2 - a2 * b1
-    if abs(det) <= EPS:
+    if abs(det) <= REL_EPS * n1 * n2:
         raise DegenerateError("parallel or coincident lines")
     return ((b1 * c2 - b2 * c1) / det, (a2 * c1 - a1 * c2) / det)
 
@@ -208,7 +291,8 @@ def barycentric(a, b, c, weights):
 def barycentric_coords(p, a, b, c):
     """Barycentric coordinates of p with respect to triangle abc."""
     total = cross(sub(b, a), sub(c, a))
-    if abs(total) <= EPS:
+    scale = _scale(a, b, c)
+    if scale <= 0.0 or abs(total) <= REL_EPS * scale * scale:
         raise DegenerateError("degenerate triangle")
     wa = cross(sub(b, p), sub(c, p)) / total
     wb = cross(sub(c, p), sub(a, p)) / total
@@ -217,11 +301,13 @@ def barycentric_coords(p, a, b, c):
 
 
 def incenter(a, b, c):
+    require_triangle(a, b, c)
     la, lb, lc = sides(a, b, c)
     return barycentric(a, b, c, (la, lb, lc))
 
 
 def excenter(a, b, c, which="A"):
+    require_triangle(a, b, c)
     la, lb, lc = sides(a, b, c)
     if which == "A":
         w = (-la, lb, lc)
@@ -283,6 +369,9 @@ def fermat(a, b, c, which=1):
 
     ``which=1`` gives the first Fermat point, ``which=2`` the second.
     """
+    if which not in (1, 2):
+        raise DegenerateError("which must be 1 (first Fermat point) or 2 (second)")
+    require_triangle(a, b, c)
     angles = triangle_angles(a, b, c)
     if max(angles) >= 120.0 - 1e-9:
         # the Fermat point collapses onto the obtuse vertex
@@ -318,7 +407,8 @@ def isogonal_conjugate(a, b, c, p):
 def harmonic_conjugate(a, b, c):
     """Point d on line abc with cross ratio (a, b; c, d) = -1."""
     d = sub(b, a)
-    if dot(d, d) <= EPS:
+    n = norm(d)
+    if n <= REL_EPS * max(1.0, n):
         raise DegenerateError("coincident points define no line")
     t_c = dot(sub(c, a), d) / dot(d, d)
     denom = 2 * t_c - 1
@@ -330,9 +420,10 @@ def harmonic_conjugate(a, b, c):
 def inverse_in_circle(p, circle):
     center, r = circle["center"], circle["r"]
     v = sub(p, center)
-    d2 = dot(v, v)
-    if d2 <= EPS:
+    d = norm(v)
+    if d <= REL_EPS * max(float(r), 1e-300):
         raise DegenerateError("point is the centre of inversion")
+    d2 = dot(v, v)
     return add(center, scale(v, r * r / d2))
 
 
@@ -341,7 +432,7 @@ def pole_of_line(circle, a, b):
     center, r = circle["center"], circle["r"]
     n = perp(unit(sub(b, a)))
     denom = dot(n, sub(a, center))
-    if abs(denom) <= EPS:
+    if abs(denom) <= REL_EPS * max(float(r), 1e-300):
         raise DegenerateError("line through the centre has no finite pole")
     lam = (r * r) / denom
     return add(center, scale(n, lam))
@@ -349,10 +440,12 @@ def pole_of_line(circle, a, b):
 
 def tangent_point(p, circle, which=0):
     """Point where a tangent from p touches the circle."""
+    if which not in (0, 1):
+        raise DegenerateError("which must be 0 or 1")
     center, r = circle["center"], circle["r"]
     v = sub(p, center)
     d = norm(v)
-    if d <= r + EPS:
+    if d <= r + REL_EPS * max(float(r), 1.0):
         raise DegenerateError("point is not outside the circle")
     alpha = angle_of(p, center)
     theta = math.degrees(math.acos(r / d))
@@ -376,15 +469,16 @@ def circle_line_intersections(circle, a, b):
     proj = dot(v, d)
     perp2 = dot(v, v) - proj * proj
     disc = r * r - perp2
-    if disc < -EPS:
+    tol = REL_EPS * max(r * r, 1e-300)
+    if disc < -tol:
         raise DegenerateError("line misses the circle")
     disc = max(disc, 0.0)
     h = math.sqrt(disc)
     base = add(a, scale(d, proj))
+    if disc <= tol:
+        return [base]
     p1 = add(base, scale(d, h))
     p2 = add(base, scale(d, -h))
-    if disc <= EPS:
-        return [p1]
     return sorted([p1, p2], key=lambda p: (p[0], p[1]))
 
 
@@ -393,19 +487,22 @@ def circle_circle_intersections(c1, c2):
     p0, p1 = c1["center"], c2["center"]
     r0, r1 = c1["r"], c2["r"]
     d = dist(p0, p1)
-    if d <= EPS:
+    size = max(r0, r1, d, 1e-300)
+    tol = REL_EPS * size
+    if d <= tol:
         raise DegenerateError("concentric circles have no unique intersection")
-    if d > r0 + r1 + EPS or d < abs(r0 - r1) - EPS:
+    if d > r0 + r1 + tol or d < abs(r0 - r1) - tol:
         raise DegenerateError("the circles do not meet")
 
     u = unit(sub(p1, p0))
     a = (r0 * r0 - r1 * r1 + d * d) / (2 * d)
     h2 = r0 * r0 - a * a
-    if h2 < -EPS:
+    tol2 = REL_EPS * size * size
+    if h2 < -tol2:
         raise DegenerateError("the circles do not meet")
     h = math.sqrt(max(h2, 0.0))
     base = add(p0, scale(u, a))
-    if h <= EPS:
+    if h <= tol:
         # externally or internally tangent: a single point
         return [base]
     n = perp(u)
@@ -469,7 +566,7 @@ def tangent_at(circle, point):
     v = sub(point, center)
     if abs(norm(v) - r) > 1e-7 * max(r, 1.0):
         raise DegenerateError("the point is not on the circle")
-    if norm(v) <= EPS:
+    if norm(v) <= REL_EPS * max(float(r), 1e-300):
         raise DegenerateError("cannot take a tangent at the centre")
     u = unit(v)
     return {"a": point, "b": add(point, perp(u))}
@@ -479,7 +576,7 @@ def tangents_from_point(p, circle):
     """The two tangents from an external point to a circle."""
     center, r = circle["center"], circle["r"]
     d = dist(p, center)
-    if d <= r + EPS:
+    if d <= r + REL_EPS * max(float(r), 1.0):
         raise DegenerateError("the point is not outside the circle")
     alpha = angle_of(p, center)
     theta = math.degrees(math.acos(r / d))
@@ -499,7 +596,7 @@ def radical_axis(c1, c2):
     p0, r0 = c1["center"], c1["r"]
     p1, r1 = c2["center"], c2["r"]
     n = sub(p1, p0)
-    if norm(n) <= EPS:
+    if norm(n) <= REL_EPS * max(float(r0), float(r1), 1e-300):
         raise DegenerateError("concentric circles have no radical axis")
     k = (dot(p1, p1) - dot(p0, p0) + r0 * r0 - r1 * r1) / 2.0
     u = scale(n, 1.0 / norm(n))
@@ -528,9 +625,11 @@ def common_tangents(c1, c2):
     p0, r0 = c1["center"], c1["r"]
     p1, r1 = c2["center"], c2["r"]
     d = dist(p0, p1)
-    if d <= EPS:
+    size = max(r0, r1, d, 1e-300)
+    tol = REL_EPS * size
+    if d <= tol:
         raise DegenerateError("concentric circles have no common tangents")
-    if d < abs(r0 - r1) - EPS:
+    if d < abs(r0 - r1) - tol:
         raise DegenerateError("one circle contains the other")
     u = unit(sub(p1, p0))
     n = perp(u)
@@ -540,7 +639,7 @@ def common_tangents(c1, c2):
         # for external tangents the signed radii agree; for internal they differ
         diff = (r0 - r1) if same_side else (r0 + r1)
         h2 = d * d - diff * diff
-        if h2 <= EPS:
+        if h2 <= tol * tol:
             continue
         h = math.sqrt(h2)
         # the tangent line's normal, in the frame (u, perp(u))
@@ -614,16 +713,16 @@ def circle_tangent_to_two_lines(l1, l2, through):
     """
     A1, B1, C1 = line_through(l1["a"], l1["b"])
     A2, B2, C2 = line_through(l2["a"], l2["b"])
+    n1 = math.hypot(A1, B1)
+    n2 = math.hypot(A2, B2)
     det = A1 * B2 - A2 * B1
-    if abs(det) <= EPS:
+    if abs(det) <= REL_EPS * n1 * n2:
         raise DegenerateError("the lines are parallel")
     vertex = (
         (B1 * C2 - B2 * C1) / det,
         (A2 * C1 - A1 * C2) / det,
     )
 
-    n1 = math.hypot(A1, B1)
-    n2 = math.hypot(A2, B2)
     u1 = (A1 / n1, B1 / n1)
     u2 = (A2 / n2, B2 / n2)
     c1 = C1 / n1
@@ -672,12 +771,18 @@ def circle_tangent_to_two_lines(l1, l2, through):
 
 def incircle(a, b, c):
     centre = incenter(a, b, c)
-    return {"center": centre, "r": dist_to_line(centre, a, b)}
+    r = dist_to_line(centre, a, b)
+    if r <= EPS:
+        raise DegenerateError("degenerate triangle")
+    return {"center": centre, "r": r}
 
 
 def excircle(a, b, c, which="A"):
     centre = excenter(a, b, c, which)
-    return {"center": centre, "r": dist_to_line(centre, a, b)}
+    r = dist_to_line(centre, a, b)
+    if r <= EPS:
+        raise DegenerateError("degenerate triangle")
+    return {"center": centre, "r": r}
 
 
 def dist_to_line(p, u, v):

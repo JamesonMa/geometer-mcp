@@ -1,6 +1,6 @@
 ---
 name: construct
-description: Recipes for building common geometry figures with the geometer tools: triangles and centres, regular polygons, intersections, tangents, arcs, conics, transforms and macros.
+description: "Recipes for building common geometry figures with the geometer tools: triangles and centres, regular polygons, intersections, tangents, arcs, conics, transforms and macros."
 ---
 
 # Construction recipes
@@ -33,10 +33,17 @@ their angles:
 1. `pt_free` for the centre O and a radius point V.
 2. `ci_center_point(center=O, through=V)` for the circle.
 3. For each vertex angle, `pt_on_circle(circle, angle)`; label it.
-4. Pin a vertex with `fig_range(ref, lo=angle, hi=angle)` so a drag does not
-   change it; leave only the point you want to drag free.
+4. Pin each fixed vertex's angle with `fig_range(ref, lo=angle, hi=angle)` so a
+   drag does not rotate it. Note that `fig_range` on an on-circle point pins
+   only its `angle`; the free points O and V remain drag parameters
+   (translation and scale of the figure), because `fig_range` on a free point
+   applies the same `[lo, hi]` interval to both x and y. A drag-test therefore
+   still varies the centre, the radius point and the chosen vertex — test a
+   similarity-invariant relation (as the pentagon theorem is), or account for
+   that translation and scale when wording the result.
 
-The tested `build_pentagon()` fixture does exactly this for a regular pentagon.
+The Python API ships a tested `build_pentagon()` fixture that implements this
+recipe for a regular pentagon; from MCP tools, build it as above.
 
 ## Intersections
 

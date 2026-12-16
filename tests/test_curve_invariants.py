@@ -45,6 +45,11 @@ def perp(v):
     return (-v[1], v[0])
 
 
+def arc_offset(angle, start, ccw):
+    """Offset of an angle from the arc start, in the arc's stored direction."""
+    return (angle - start) % 360.0 if ccw else (start - angle) % 360.0
+
+
 def rand_line(rng):
     """Two distinct random points."""
     while True:
@@ -426,10 +431,16 @@ def test_arc_three_points_arc_contains_the_middle_point(rng):
         # all three points are on the circle
         for p in (a, b, c):
             assert dist(p, centre) == pytest.approx(st["r"], rel=1e-7)
-        # and the middle point lies on the arc
+        # and the middle point lies on the arc, measured in the stored direction
+        start = st["start"]
+        ccw = st["ccw"]
+        ang_a = math.degrees(math.atan2(a[1] - centre[1], a[0] - centre[0]))
         ang_b = math.degrees(math.atan2(b[1] - centre[1], b[0] - centre[0]))
-        start = st["start"] % 360
-        end = st["end"] % 360
-        span = (end - start) % 360
-        off = (ang_b - start) % 360
-        assert off <= span + 1e-7 or off >= span - 1e-7
+        ang_c = math.degrees(math.atan2(c[1] - centre[1], c[0] - centre[0]))
+
+        span = arc_offset(st["end"], start, ccw)
+        assert 0.0 < span < 360.0
+        assert arc_offset(ang_b, start, ccw) <= span + 1e-7
+        # b is the middle point and c is the far endpoint of the arc
+        assert arc_offset(ang_c, start, ccw) == pytest.approx(span, abs=1e-7)
+        assert arc_offset(ang_a, start, ccw) == pytest.approx(0.0, abs=1e-7)

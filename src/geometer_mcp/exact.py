@@ -134,8 +134,68 @@ def _tri(value):
     return None
 
 
+def _decide_sign(expr) -> int | None:
+    """Return -1, 0 or +1 when sympy can decide the sign, else None."""
+    simplified = sp.simplify(sp.expand(expr))
+    if simplified.is_finite is False:
+        return None
+    if simplified == 0 or simplified.is_zero is True:
+        return 0
+    if simplified.is_positive is True:
+        return 1
+    if simplified.is_negative is True:
+        return -1
+    return None
+
+
+def _exact_arc_residual(p, state):
+    """0 when the on-circle point lies on the arc, 1 when outside, else None."""
+    center = state["center"]
+    r = state["r"]
+    start = state["start"]
+    end = state["end"]
+    ccw = bool(state.get("ccw", True))
+    start_f = float(sp.N(start))
+    end_f = float(sp.N(end))
+    sweep_f = (end_f - start_f) % 360.0 if ccw else (start_f - end_f) % 360.0
+    if sweep_f <= 1e-12:
+        return sp.Integer(0)
+    px, py = p[0] - center[0], p[1] - center[1]
+    sx = r * sp.cos(sp.rad(start))
+    sy = r * sp.sin(sp.rad(start))
+    ex = r * sp.cos(sp.rad(end))
+    ey = r * sp.sin(sp.rad(end))
+
+    def same(vx, vy):
+        return (
+            _decide_zero(px - vx) is True and _decide_zero(py - vy) is True
+        )
+
+    if same(sx, sy) or same(ex, ey):
+        return sp.Integer(0)
+    direction = 1 if ccw else -1
+
+    def cross_dir(ax, ay, bx, by):
+        return direction * (ax * by - ay * bx)
+
+    if sweep_f <= 180.0 + 1e-9:
+        first = _decide_sign(cross_dir(sx, sy, px, py))
+        second = _decide_sign(cross_dir(px, py, ex, ey))
+        if first is None or second is None:
+            return None
+        return sp.Integer(0) if first >= 0 and second >= 0 else sp.Integer(1)
+    first = _decide_sign(cross_dir(ex, ey, px, py))
+    second = _decide_sign(cross_dir(px, py, sx, sy))
+    if first is None or second is None:
+        return None
+    in_complement = first >= 0 and second >= 0
+    return sp.Integer(1) if in_complement else sp.Integer(0)
+
+
 def _decide_zero(expr) -> bool | None:
     simplified = sp.simplify(sp.expand(expr))
+    if simplified.is_finite is False:
+        return None
     if simplified == 0 or simplified.is_zero is True:
         return True
     if simplified.is_number and simplified.is_zero is False:
@@ -171,7 +231,9 @@ def _measure(name, args):
         u = (a[0] - b[0], a[1] - b[1])
         v = (c[0] - b[0], c[1] - b[1])
         dot = u[0] * v[0] + u[1] * v[1]
-        return sp.simplify(sp.acos(dot / sp.sqrt(_d2(a, b) * _d2(c, b))))
+        # The relation language reports angles in degrees.
+        angle = sp.acos(dot / sp.sqrt(_d2(a, b) * _d2(c, b)))
+        return sp.simplify(angle * 180 / sp.pi)
     raise _Unavailable(f"{name!r} is not a supported measurement")
 
 
@@ -205,6 +267,20 @@ def _predicate(name, args):
         obj = args[1]
         if not isinstance(obj, _ExactObject):
             raise _Unavailable("on needs an object")
+        if (
+            "center" in obj.state
+            and "r" in obj.state
+            and "start" in obj.state
+            and "end" in obj.state
+        ):
+            c = obj.state["center"]
+            residual = _d2(p, c) - obj.state["r"] ** 2
+            decided = _decide_zero(residual)
+            if decided is False:
+                return sp.Integer(1)
+            if decided is None:
+                return None
+            return _exact_arc_residual(p, obj.state)
         if "center" in obj.state and "r" in obj.state:
             c = obj.state["center"]
             return _d2(p, c) - obj.state["r"] ** 2
@@ -344,7 +420,12 @@ def exact_check(figure, expr: str) -> dict:
     if isinstance(value, sp.Basic):
         decided = _decide_zero(value)
         if decided is not None:
-            return {"holds": decided, "status": "verified", "detail": "residual simplifies to zero"}
+            detail = (
+                "residual simplifies to zero"
+                if decided
+                else "residual simplifies to a non-zero value"
+            )
+            return {"holds": decided, "status": "verified", "detail": detail}
     return {
         "holds": None,
         "status": "unavailable",

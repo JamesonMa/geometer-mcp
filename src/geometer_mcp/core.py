@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import copy
+import math
+import re
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -12,6 +14,24 @@ from .errors import (
     UnknownOpError,
 )
 from .registry import REGISTRY
+
+
+def _check_finite(value, error_cls, where: str = "value") -> None:
+    """Reject non-finite numbers anywhere inside a state or argument value."""
+    if value is None or isinstance(value, (bool, str, int)):
+        return
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise error_cls(f"{where} must be finite, got {value!r}")
+        return
+    if isinstance(value, complex):
+        raise error_cls(f"{where} must be a real number")
+    if isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            _check_finite(item, error_cls, f"{where}[{index}]")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _check_finite(item, error_cls, f"{where}.{key}")
 
 
 @dataclass
@@ -71,12 +91,16 @@ class Figure:
     def new_id(self, kind: str) -> str:
         prefix = self.PREFIX.get(kind, kind[:1] or "o")
         n = self._counters.get(prefix, 0)
+        while f"{prefix}{n}" in self.objs:
+            n += 1
         self._counters[prefix] = n + 1
         return f"{prefix}{n}"
 
     def resolve(self, ref: str | Obj) -> Obj:
         if isinstance(ref, Obj):
             return ref
+        if not isinstance(ref, str) or not ref:
+            raise UnknownObjectError(ref)
         obj = self.objs.get(ref)
         if obj is not None:
             return obj
@@ -110,12 +134,49 @@ class Figure:
         spec = REGISTRY.get(op_name)
         if spec is None:
             raise UnknownOpError(op_name)
+        declared = {pname for pname, _ in spec.params}
+        allowed = declared | {"range"}
+        unknown = [key for key in args if key not in allowed]
+        if unknown:
+            raise TypeError(f"unknown parameter {unknown[0]!r} for {op_name}")
+        for pname, ptype in spec.params:
+            if pname not in args and pname not in spec.defaults:
+                if ptype == "ref":
+                    raise UnknownObjectError(f"missing required reference {pname!r}")
+                raise KeyError(pname)
         normalized = {**spec.defaults, **args}
         for pname, ptype in spec.params:
-            if ptype == "ref" and pname in normalized:
-                normalized[pname] = self.resolve(normalized[pname]).id
-            elif ptype == "pointlist" and pname in normalized:
-                normalized[pname] = [self.resolve(v).id for v in normalized[pname]]
+            if pname not in normalized:
+                continue
+            value = normalized[pname]
+            if ptype == "ref":
+                if not isinstance(value, (str, Obj)) or value == "":
+                    raise UnknownObjectError(value)
+                normalized[pname] = self.resolve(value).id
+            elif ptype == "pointlist":
+                if not isinstance(value, (list, tuple)):
+                    raise TypeError(
+                        f"parameter {pname!r} must be a list of references"
+                    )
+                resolved_ids = []
+                for item in value:
+                    if not isinstance(item, (str, Obj)) or item == "":
+                        raise UnknownObjectError(item)
+                    resolved_ids.append(self.resolve(item).id)
+                normalized[pname] = resolved_ids
+            elif ptype in ("number", "integer"):
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise TypeError(f"parameter {pname!r} must be a number")
+                try:
+                    as_float = float(value)
+                except OverflowError as exc:
+                    raise ValueError(
+                        f"parameter {pname!r} is too large"
+                    ) from exc
+                if not math.isfinite(as_float):
+                    raise ValueError(f"parameter {pname!r} must be finite")
+            else:
+                _check_finite(value, ValueError, f"parameter {pname!r}")
 
         if spec.action:
             # an action mutates the figure and returns the object it affected
@@ -134,6 +195,7 @@ class Figure:
         if returns == "source":
             # transforms inherit the kind of the object they transform
             returns = self.resolve(normalized["obj"]).kind
+        counters_before = dict(self._counters)
         obj = Obj(id=self.new_id(returns), kind=returns, op=op_name, params=normalized)
         self._snapshot()
         self.objs[obj.id] = obj
@@ -145,6 +207,7 @@ class Figure:
             self.objs.pop(obj.id, None)
             if self._undo:
                 self._undo.pop()
+            self._counters = counters_before
             raise
         return obj
 
@@ -196,14 +259,29 @@ class Figure:
                 continue
             resolved = {}
             for pname, ptype in spec.params:
-                value = obj.params.get(pname, spec.defaults.get(pname))
+                if pname in obj.params:
+                    value = obj.params[pname]
+                elif pname in spec.defaults:
+                    value = spec.defaults[pname]
+                else:
+                    if ptype == "ref":
+                        raise UnknownObjectError(f"missing required reference {pname!r}")
+                    raise KeyError(pname)
                 if ptype == "ref":
+                    if not isinstance(value, (str, Obj)) or value == "":
+                        raise UnknownObjectError(value)
                     resolved[pname] = self.resolve(value)
                 elif ptype == "pointlist":
+                    if not isinstance(value, (list, tuple)):
+                        raise TypeError(
+                            f"parameter {pname!r} must be a list of references"
+                        )
                     resolved[pname] = [self.resolve(v) for v in value]
                 else:
                     resolved[pname] = value
-            obj.state = spec.fn(self, resolved)
+            state = spec.fn(self, resolved)
+            _check_finite(state, DegenerateError, f"{obj.id}.state")
+            obj.state = state
 
     def _topo_order(self) -> list[str]:
         indegree = {oid: 0 for oid in self.objs}
@@ -260,10 +338,32 @@ class Figure:
 
     @classmethod
     def from_json(cls, data: dict) -> Figure:
+        if not isinstance(data, dict):
+            raise TypeError("figure JSON must be an object")
         figure = cls()
-        figure._counters = dict(data.get("metadata", {}).get("counters", {}))
-        figure.macros = copy.deepcopy(data.get("metadata", {}).get("macros", {}))
-        for entry in data.get("objects", []):
+        metadata = data.get("metadata", {})
+        if not isinstance(metadata, dict):
+            raise TypeError("figure metadata must be an object")
+        stored = metadata.get("counters", {})
+        if not isinstance(stored, dict):
+            raise TypeError("figure counters must be an object")
+        counters = {
+            str(key): int(value)
+            for key, value in stored.items()
+            if isinstance(value, int) and not isinstance(value, bool)
+        }
+        macros = metadata.get("macros", {})
+        if not isinstance(macros, dict):
+            raise TypeError("figure macros must be an object")
+        figure.macros = copy.deepcopy(macros)
+        entries = data.get("objects", [])
+        if not isinstance(entries, list):
+            raise TypeError("figure objects must be a list")
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise TypeError("each figure object must be an object")
+            if "id" not in entry or "kind" not in entry:
+                raise ValueError("each figure object needs an id and a kind")
             obj = Obj(
                 id=entry["id"],
                 kind=entry["kind"],
@@ -271,7 +371,14 @@ class Figure:
                 label=entry.get("label"),
                 params=copy.deepcopy(entry.get("params", {})),
             )
+            if obj.id in figure.objs:
+                raise DuplicateObjectError(obj.id)
             figure.objs[obj.id] = obj
+            match = re.match(r"^([A-Za-z]+)(\d+)$", str(obj.id))
+            if match:
+                prefix, number = match.group(1), int(match.group(2))
+                counters[prefix] = max(counters.get(prefix, 0), number + 1)
+        figure._counters = counters
         figure.compute()
         return figure
 
